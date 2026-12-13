@@ -1,0 +1,76 @@
+import { randomUUID } from 'node:crypto';
+import cookie from '@fastify/cookie';
+import helmet from '@fastify/helmet';
+import rateLimit from '@fastify/rate-limit';
+import Fastify, { type FastifyInstance } from 'fastify';
+import { AppError } from './lib/errors.ts';
+import { ok } from './lib/http.ts';
+import type { Deps } from './lib/types.ts';
+import { authRoutes } from './modules/auth/routes.ts';
+import { resolveAuth } from './modules/auth/session.ts';
+import { clinicRoutes } from './modules/clinic/routes.ts';
+import { consentRoutes } from './modules/consent/routes.ts';
+import { identityRoutes } from './modules/identity/routes.ts';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function buildApp(deps: Deps, opts: { logger?: boolean } = {}): Promise<FastifyInstance> {
+  const app = Fastify({
+    logger: opts.logger
+      ? {
+          level: deps.config.isProd ? 'info' : 'debug',
+          // Never log credentials, tokens or cookies (SDS Ch12 logging rules).
+          redact: ['req.headers.authorization', 'req.headers.cookie', 'res.headers["set-cookie"]'],
+        }
+      : false,
+    bodyLimit: 64 * 1024,
+    // Correlation ID: accept a well-formed incoming one, otherwise generate.
+    genReqId: (req) => {
+      const h = req.headers['x-correlation-id'];
+      return typeof h === 'string' && UUID_RE.test(h) ? h : randomUUID();
+    },
+  });
+
+  app.decorate('deps', deps);
+  app.decorateRequest('auth', null);
+
+  await app.register(helmet, { contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } } });
+  await app.register(cookie);
+  await app.register(rateLimit, { max: 300, timeWindow: '1 minute' });
+
+  app.addHook('onSend', async (req, reply) => {
+    reply.header('x-correlation-id', req.id);
+    reply.header('cache-control', 'no-store');
+  });
+
+  app.setErrorHandler((err, req, reply) => {
+    if (err instanceof AppError) {
+      return reply.code(err.status).send({ error: { code: err.code, message: err.message, details: err.details, correlationId: req.id } });
+    }
+    const e = err as { statusCode?: number; code?: string };
+    if (e.statusCode === 429) {
+      return reply.code(429).send({ error: { code: 'RATE_LIMITED', message: 'Too many requests, please try again later', correlationId: req.id } });
+    }
+    if (e.statusCode && e.statusCode >= 400 && e.statusCode < 500) {
+      return reply.code(e.statusCode).send({ error: { code: 'BAD_REQUEST', message: 'Malformed request', correlationId: req.id } });
+    }
+    req.log.error({ err: { type: (err as Error).name, code: e.code } }, 'unhandled error');
+    return reply.code(500).send({ error: { code: 'INTERNAL', message: 'An unexpected error occurred', correlationId: req.id } });
+  });
+
+  await app.register(
+    async (api) => {
+      api.addHook('preHandler', async (req) => {
+        req.auth = await resolveAuth(req);
+      });
+      api.get('/health', async () => ok({ status: 'ok' }));
+      await api.register(authRoutes);
+      await api.register(identityRoutes);
+      await api.register(consentRoutes);
+      await api.register(clinicRoutes);
+    },
+    { prefix: '/api/v1' },
+  );
+
+  return app;
+}

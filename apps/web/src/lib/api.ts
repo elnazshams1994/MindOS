@@ -1,0 +1,85 @@
+// API client. The access token lives only in memory; the refresh token is an httpOnly cookie
+// the page cannot read. Nothing personal is written to localStorage.
+let accessToken: string | null = null;
+
+export class ApiError extends Error {
+  constructor(public status: number, public code: string, message: string) {
+    super(message);
+  }
+}
+
+export function setAccessToken(t: string | null) {
+  accessToken = t;
+}
+
+export async function tryRefresh(): Promise<boolean> {
+  const r = await fetch('/api/v1/auth/refresh', { method: 'POST', headers: { 'x-mindos-csrf': '1' }, credentials: 'same-origin' });
+  if (!r.ok) {
+    accessToken = null;
+    return false;
+  }
+  accessToken = (await r.json()).data.accessToken;
+  return true;
+}
+
+function newKey() {
+  return crypto.randomUUID();
+}
+
+export async function request<T>(
+  method: 'GET' | 'POST' | 'PUT',
+  path: string,
+  body?: unknown,
+  opts: { idempotent?: boolean; retry?: boolean } = {},
+): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (body !== undefined) headers['content-type'] = 'application/json';
+  if (accessToken) headers.authorization = `Bearer ${accessToken}`;
+  if (opts.idempotent) headers['idempotency-key'] = newKey();
+  const r = await fetch('/api/v1' + path, {
+    method, headers, credentials: 'same-origin', body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (r.status === 401 && opts.retry !== false && accessToken !== null && (await tryRefresh())) {
+    return request<T>(method, path, body, { ...opts, retry: false });
+  }
+  const json = await r.json().catch(() => ({}));
+  if (!r.ok) throw new ApiError(r.status, json?.error?.code ?? 'UNKNOWN', messageFor(json?.error?.code, r.status));
+  return json.data as T;
+}
+
+/** User-facing messages in Persian; server messages are not shown verbatim. */
+function messageFor(code: string | undefined, status: number): string {
+  switch (code) {
+    case 'INVALID_OTP': return 'کد واردشده درست نیست یا منقضی شده است.';
+    case 'RATE_LIMITED': return 'تعداد درخواست‌ها زیاد بود. چند دقیقه بعد دوباره امتحان کنید.';
+    case 'UNPROCESSABLE': return 'اطلاعات واردشده معتبر نیست.';
+    case 'FORBIDDEN': return 'به این بخش دسترسی ندارید.';
+    case 'CONSENT_REQUIRED': return 'لطفاً ابتدا رضایت‌نامه‌ها را تأیید کنید.';
+    case 'GONE': return 'این لینک دیگر معتبر نیست.';
+    case 'CONFLICT': return 'این عملیات قبلاً انجام شده است.';
+    case 'NOT_FOUND': return 'موردی پیدا نشد.';
+    default: return status >= 500 ? 'خطای غیرمنتظره‌ای رخ داد. لطفاً دوباره تلاش کنید.' : 'درخواست انجام نشد.';
+  }
+}
+
+export interface Me {
+  user: { id: string; phone: string; displayName: string | null };
+  activeMembership: { id: string; role: Role; status: 'active' | 'pending_consent' } | null;
+  memberships: { id: string; role: Role; status: string; clinicSlug: string; clinicName: string }[];
+}
+export type Role = 'patient' | 'therapist' | 'reception' | 'clinic_manager';
+
+export const roleLabel: Record<Role, string> = {
+  patient: 'مراجع',
+  therapist: 'درمانگر',
+  reception: 'پذیرش',
+  clinic_manager: 'مدیر کلینیک',
+};
+
+export function toPersianDigits(s: string | number) {
+  return String(s).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]!);
+}
+
+export function displayPhone(e164: string) {
+  return toPersianDigits(e164.replace(/^\+98/, '0'));
+}

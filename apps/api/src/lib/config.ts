@@ -1,0 +1,51 @@
+import { z } from 'zod';
+
+const Env = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'staging', 'production']).default('development'),
+  PORT: z.coerce.number().int().positive().default(4000),
+  DATABASE_URL: z.string().url(),
+  JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
+  OTP_PEPPER: z.string().min(16),
+  SMS_PROVIDER: z.enum(['dev-outbox', 'memory']).default('dev-outbox'),
+  WEB_ORIGIN: z.string().url().default('http://localhost:5173'),
+});
+
+export type Config = z.infer<typeof Env> & {
+  isProd: boolean;
+  accessTokenTtlSec: number;
+  refreshTokenTtlSec: number;
+  sessionIdleTtlSec: number;
+  sessionAbsoluteTtlSec: number;
+  otpTtlSec: number;
+  otpMaxAttempts: number;
+  otpMaxPerWindow: number;
+  otpWindowSec: number;
+  invitationTtlSec: number;
+};
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const parsed = Env.safeParse(env);
+  if (!parsed.success) {
+    // Fail closed: never start with missing/weak security configuration.
+    const fields = parsed.error.issues.map((i) => i.path.join('.')).join(', ');
+    throw new Error(`Invalid configuration: ${fields}`);
+  }
+  const c = parsed.data;
+  const isProd = c.NODE_ENV === 'production' || c.NODE_ENV === 'staging';
+  if (isProd && (c.SMS_PROVIDER === 'dev-outbox' || c.SMS_PROVIDER === 'memory')) {
+    throw new Error('A real SMS provider adapter is required outside development/test');
+  }
+  return {
+    ...c,
+    isProd,
+    accessTokenTtlSec: 10 * 60,
+    refreshTokenTtlSec: 14 * 24 * 3600,
+    sessionIdleTtlSec: 14 * 24 * 3600,
+    sessionAbsoluteTtlSec: 30 * 24 * 3600,
+    otpTtlSec: 120,
+    otpMaxAttempts: 5,
+    otpMaxPerWindow: 3,
+    otpWindowSec: 10 * 60,
+    invitationTtlSec: 72 * 3600,
+  };
+}

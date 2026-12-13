@@ -1,0 +1,46 @@
+// Starts a throwaway PostgreSQL cluster for the test run (real RLS, real roles — no mocks).
+import { randomBytes } from 'node:crypto';
+import { rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import type { TestProject } from 'vitest/node';
+import { runMigrations } from '../scripts/migrate-lib.ts';
+import { bootstrapRolesAndDatabase, startCluster } from '../scripts/pg-cluster.ts';
+import { provisionClinic } from '../scripts/provision-lib.ts';
+
+export default async function setup(project: TestProject) {
+  const port = 54339;
+  const opts = {
+    dataDir: path.join(os.homedir(), '.mindos', `pgdata-test-${randomBytes(4).toString('hex')}`),
+    port,
+    persistent: true, // removed below with retries (Windows may hold file handles briefly after stop)
+    database: 'mindos_test',
+    adminPassword: 'test_admin_pw',
+    appPassword: 'test_app_pw',
+  };
+  const cluster = await startCluster(opts, true);
+  await bootstrapRolesAndDatabase(opts);
+  const adminUrl = `postgres://mindos_admin:test_admin_pw@127.0.0.1:${port}/mindos_test`;
+  const appUrl = `postgres://mindos_app:test_app_pw@127.0.0.1:${port}/mindos_test`;
+  await runMigrations(adminUrl, () => {});
+
+  const a = await provisionClinic(adminUrl, { slug: 'clinic-a', name: 'Clinic A', managerPhoneE164: '+989120000101' });
+  const b = await provisionClinic(adminUrl, { slug: 'clinic-b', name: 'Clinic B', managerPhoneE164: '+989120000201' });
+
+  project.provide('adminUrl', adminUrl);
+  project.provide('appUrl', appUrl);
+  project.provide('tenants', { a: a.tenantId, b: b.tenantId });
+
+  return async () => {
+    await cluster.stop();
+    await rm(opts.dataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+  };
+}
+
+declare module 'vitest' {
+  export interface ProvidedContext {
+    adminUrl: string;
+    appUrl: string;
+    tenants: { a: string; b: string };
+  }
+}

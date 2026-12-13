@@ -1,0 +1,38 @@
+import type pg from 'pg';
+import type { Config } from './config.ts';
+import type { TokenService } from './jwt.ts';
+import type { SmsSender } from '../modules/auth/sms.ts';
+
+export type Role = 'patient' | 'therapist' | 'reception' | 'clinic_manager';
+
+export interface ActiveMembership {
+  id: string;
+  tenantId: string;
+  role: Role;
+  status: 'pending_consent' | 'active' | 'suspended' | 'revoked';
+  tenantStatus: 'trial' | 'active' | 'suspended' | 'archived';
+}
+
+export interface AuthContext {
+  userId: string;
+  sessionId: string;
+  membership: ActiveMembership | null;
+}
+
+export interface Deps {
+  config: Config;
+  pool: pg.Pool;
+  tokens: TokenService;
+  sms: SmsSender;
+  /** Per-IP limit for /auth/* endpoints per minute. */
+  authRateLimitMax?: number;
+}
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    auth: AuthContext | null;
+  }
+  interface FastifyInstance {
+    deps: Deps;
+  }
+}

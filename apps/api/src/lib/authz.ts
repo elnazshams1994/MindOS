@@ -1,0 +1,72 @@
+import type { FastifyReply, FastifyRequest, preHandlerAsyncHookHandler } from 'fastify';
+import { audit } from '../modules/audit/audit.ts';
+import { Errors } from './errors.ts';
+import type { AuthContext, Role } from './types.ts';
+
+/**
+ * Permission matrix (Phase 1). Deny by default: a permission not listed here does not exist.
+ * Clinical (L3) permissions are added in Phase 3 and additionally require an active Care Relationship.
+ */
+export const PERMISSIONS = {
+  'consent.self.read': ['patient', 'therapist', 'reception', 'clinic_manager'],
+  'consent.self.write': ['patient', 'therapist', 'reception', 'clinic_manager'],
+  'patient.profile.self': ['patient'],
+  'clinic.members.read': ['clinic_manager'],
+  'clinic.members.manage': ['clinic_manager'],
+  'clinic.invitations.manage': ['clinic_manager'],
+} as const satisfies Record<string, readonly Role[]>;
+
+export type Permission = keyof typeof PERMISSIONS;
+
+/** Allowed while a patient has not yet given the required consents (onboarding). */
+const ALLOWED_WHILE_PENDING_CONSENT = new Set<Permission>(['consent.self.read', 'consent.self.write']);
+
+export function requireAuth(): preHandlerAsyncHookHandler {
+  return async function (req: FastifyRequest) {
+    if (!req.auth) throw Errors.unauthenticated();
+  };
+}
+
+export function requirePermission(permission: Permission): preHandlerAsyncHookHandler {
+  return async function (this: unknown, req: FastifyRequest, _reply: FastifyReply) {
+    const auth = req.auth;
+    if (!auth) throw Errors.unauthenticated();
+    const denial = evaluate(auth, permission);
+    if (denial) {
+      await audit(req.server.deps.pool, {
+        tenantId: auth.membership?.tenantId ?? null,
+        actorUserId: auth.userId,
+        actorRole: auth.membership?.role ?? null,
+        action: permission,
+        result: 'denied',
+        reason: denial.code,
+        correlationId: req.id,
+        ip: req.ip,
+        metadata: { route: req.routeOptions.url ?? null, method: req.method },
+      });
+      throw denial;
+    }
+  };
+}
+
+function evaluate(auth: AuthContext, permission: Permission) {
+  const m = auth.membership;
+  if (!m) return Errors.noActiveClinic();
+  if (m.tenantStatus !== 'active' && m.tenantStatus !== 'trial') return Errors.forbidden();
+  if (m.status === 'pending_consent') {
+    if (!ALLOWED_WHILE_PENDING_CONSENT.has(permission)) return Errors.consentRequired();
+  } else if (m.status !== 'active') {
+    return Errors.forbidden();
+  }
+  const allowed: readonly Role[] = PERMISSIONS[permission];
+  if (!allowed.includes(m.role)) return Errors.forbidden();
+  return null;
+}
+
+/** Context for RLS-bound queries; throws if no clinic is active. */
+export function tenantCtx(req: FastifyRequest): { tenantId: string; userId: string; membershipId: string; role: Role } {
+  const a = req.auth;
+  if (!a) throw Errors.unauthenticated();
+  if (!a.membership) throw Errors.noActiveClinic();
+  return { tenantId: a.membership.tenantId, userId: a.userId, membershipId: a.membership.id, role: a.membership.role };
+}

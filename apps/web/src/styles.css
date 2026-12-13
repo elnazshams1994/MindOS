@@ -1,0 +1,74 @@
+/* Calm visual language (brief §8): soft greens, generous spacing, large touch targets. */
+:root {
+  --bg: #f6f8f7;
+  --surface: #ffffff;
+  --soft: #edf4f2;
+  --primary: #3f7d74;
+  --primary-ink: #ffffff;
+  --ink: #23302d;
+  --muted: #65736f;
+  --line: #dde6e3;
+  --danger: #a5473f;
+  --ok: #2f7a4f;
+  --radius: 16px;
+  font-family: 'Vazirmatn', system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+  line-height: 1.8;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100dvh; }
+h1, h2, h3 { margin: 0 0 12px; font-weight: 600; }
+h1 { font-size: 1.6rem; } h2 { font-size: 1.3rem; } h3 { font-size: 1.05rem; }
+p { margin: 0 0 12px; }
+.muted { color: var(--muted); }
+.small { font-size: .85rem; }
+.error { color: var(--danger); margin-top: 12px; }
+.ok { color: var(--ok); margin-top: 12px; }
+.note { background: var(--soft); padding: 10px 14px; border-radius: 12px; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 20px 0; }
+
+.center-page { min-height: 100dvh; display: grid; place-items: center; padding: 24px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; margin-bottom: 16px; }
+.card.soft { background: var(--soft); border-color: transparent; }
+.card.narrow { width: 100%; max-width: 420px; }
+.brand { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+.brand h1 { margin: 0; }
+
+form { display: flex; flex-direction: column; gap: 8px; }
+label { font-size: .95rem; }
+input, select {
+  font: inherit; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; min-height: 48px;
+}
+input:focus-visible, select:focus-visible, button:focus-visible { outline: 3px solid #9cc9bf; outline-offset: 2px; }
+button { font: inherit; cursor: pointer; border-radius: 12px; min-height: 48px; padding: 0 18px; border: 0; }
+button:disabled { opacity: .55; cursor: default; }
+button.primary { background: var(--primary); color: var(--primary-ink); margin-top: 8px; }
+button.secondary { background: var(--soft); color: var(--primary); margin-top: 8px; }
+button.link { background: none; color: var(--primary); min-height: 40px; padding: 0 6px; }
+
+.list { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 8px; }
+.list-button { width: 100%; display: flex; justify-content: space-between; align-items: center; background: var(--soft); color: var(--ink); text-align: start; }
+.badge { font-size: .8rem; background: #fff; border-radius: 999px; padding: 2px 10px; color: var(--primary); }
+.consent { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.consent:last-child { border-bottom: 0; }
+.consent input { min-height: auto; width: 20px; height: 20px; margin-top: 6px; accent-color: var(--primary); }
+
+.shell { min-height: 100dvh; display: flex; flex-direction: column; }
+.content { flex: 1; padding: 24px 20px 100px; max-width: 640px; width: 100%; margin: 0 auto; }
+.content.wide { max-width: 1100px; padding-bottom: 32px; }
+.bottom-nav {
+  position: fixed; bottom: 0; inset-inline: 0; display: grid; grid-template-columns: repeat(5, 1fr);
+  background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom);
+}
+.bottom-nav button { background: none; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: .75rem; padding: 8px 0; min-height: 64px; border-radius: 0; }
+.bottom-nav button span { font-size: 1.3rem; line-height: 1; }
+.bottom-nav button.active { color: var(--primary); font-weight: 600; }
+
+.topbar { display: flex; align-items: center; gap: 16px; padding: 12px 24px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.topbar .link { margin-inline-start: auto; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.span2 { grid-column: 1 / -1; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: start; padding: 10px 8px; border-bottom: 1px solid var(--line); }
+th { color: var(--muted); font-weight: 400; font-size: .85rem; }

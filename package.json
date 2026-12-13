@@ -1,0 +1,16 @@
+{
+  "name": "mindos",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "install:all": "npm install --prefix apps/api && npm install --prefix apps/web",
+    "db:dev": "npm run db:dev --prefix apps/api",
+    "db:migrate": "npm run db:migrate --prefix apps/api",
+    "db:seed": "npm run db:seed --prefix apps/api",
+    "dev:api": "npm run dev --prefix apps/api",
+    "dev:web": "npm run dev --prefix apps/web",
+    "test": "npm test --prefix apps/api",
+    "typecheck": "npm run typecheck --prefix apps/api && npm run typecheck --prefix apps/web"
+  },
+  "engines": { "node": ">=22" }
+}
