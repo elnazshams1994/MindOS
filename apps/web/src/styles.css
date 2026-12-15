@@ -170,3 +170,26 @@ button.danger { background: #c62828; color: #fff; border: 0; border-radius: 10px
 .crisis-flag { background: #fdecea; color: #8e1c1c; border-radius: 10px; padding: .5rem .75rem; font-weight: 600; }
 .crisis-unknown { background: #fff6e5; color: #7a4d00; border-radius: 10px; padding: .5rem .75rem; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Phase 6: manager dashboard, reports, platform panel */
+.widget .stat { font-size: 1.7rem; font-weight: 600; margin-bottom: 4px; }
+.bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.bars li { display: grid; grid-template-columns: 7.5rem 1fr 2.5rem; gap: 8px; align-items: center; font-size: .9rem; }
+.bar-track { height: 10px; background: var(--soft); border-radius: 4px; overflow: hidden; }
+.bar-fill { display: block; height: 100%; background: var(--primary); border-radius: 0 4px 4px 0; min-width: 2px; }
+.bar-value { text-align: end; color: var(--muted); }
+.alerts, .checks, .plain { margin: 0; padding-inline-start: 18px; display: grid; gap: 6px; font-size: .92rem; }
+.plain { list-style: none; padding: 0; }
+.plain li { border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+.alerts li.strong { color: var(--danger); font-weight: 600; }
+.quick { display: flex; flex-wrap: wrap; gap: 8px; }
+.report form.row { flex-direction: row; align-items: center; }
+.report form.row input, .report form.row select { width: auto; }
+pre.json { background: var(--soft); padding: 12px; border-radius: 12px; overflow: auto; max-height: 420px; font-size: .8rem; }
+button.link.danger, button.link.danger:hover { background: none; color: var(--danger); text-decoration: underline; }
+@media print {
+  .topbar, .tabs, .no-print, .patient-nav { display: none !important; }
+  body, .content { background: #fff; }
+  .report { border: 0; padding: 0; }
+  .staff .grid > :not(.report) { display: none; }
+}

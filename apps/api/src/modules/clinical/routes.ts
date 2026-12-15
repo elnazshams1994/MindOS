@@ -79,14 +79,16 @@ async function readMemory(c: pg.PoolClient, s: ReturnType<typeof sealer>, caseId
 async function readMessages(c: pg.PoolClient, s: ReturnType<typeof sealer>, cs: CaseRow, myRole: 'patient' | 'therapist') {
   // Reading marks the other party's messages as read.
   await c.query(`update messages set read_at = now() where therapy_case_id = $1 and sender_role <> $2 and read_at is null`, [cs.id, myRole]);
-  const r = await c.query<{ id: string; sender_role: string; body_enc: Buffer; crisis_flag: boolean; read_at: Date | null; created_at: Date }>(
-    `select id, sender_role, body_enc, crisis_flag, read_at, created_at from messages where therapy_case_id = $1
+  const r = await c.query<{ id: string; sender_role: string; body_enc: Buffer; crisis_flag: boolean; read_at: Date | null; created_at: Date; purged_at: Date | null }>(
+    `select id, sender_role, body_enc, crisis_flag, read_at, created_at, purged_at from messages where therapy_case_id = $1
       order by created_at desc limit 200`, [cs.id]);
   const rows = await Promise.all(r.rows.map(async (m) => ({
     id: m.id, senderRole: m.sender_role, readAt: m.read_at, createdAt: m.created_at,
     // The crisis flag is clinical triage information for the therapist only.
     ...(myRole === 'therapist' ? { crisisFlag: m.crisis_flag } : {}),
-    body: await s.dec('messages', 'body', m.id, m.body_enc),
+    // Removed by the clinic's retention policy: the thread keeps its shape, the text is gone.
+    purged: !!m.purged_at,
+    body: m.purged_at ? null : await s.dec('messages', 'body', m.id, m.body_enc),
   })));
   return rows.reverse();
 }

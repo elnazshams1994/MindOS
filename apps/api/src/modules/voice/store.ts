@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
 
 /**
@@ -9,6 +9,8 @@ import { dirname, resolve, sep } from 'node:path';
 export interface ObjectStore {
   put(key: string, data: Buffer): Promise<void>;
   get(key: string): Promise<Buffer>;
+  /** Idempotent: deleting a missing object is not an error (the retention engine may retry). */
+  delete(key: string): Promise<void>;
 }
 
 const KEY_RE = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\/\d{1,6}$/;
@@ -29,6 +31,7 @@ export class LocalObjectStore implements ObjectStore {
     await writeFile(p, data, { flag: 'wx' }); // never overwrite: chunks are immutable
   }
   async get(key: string) { return readFile(this.path(key)); }
+  async delete(key: string) { await rm(this.path(key), { force: true }); }
 }
 
 export class MemoryObjectStore implements ObjectStore {
@@ -42,4 +45,5 @@ export class MemoryObjectStore implements ObjectStore {
     if (!d) throw new Error('not found');
     return d;
   }
+  async delete(key: string) { this.objects.delete(key); }
 }

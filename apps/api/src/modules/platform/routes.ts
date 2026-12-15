@@ -1,0 +1,103 @@
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type pg from 'pg';
+import { z } from 'zod';
+import { requireAuth } from '../../lib/authz.ts';
+import { withTx } from '../../lib/db.ts';
+import { AppError, Errors } from '../../lib/errors.ts';
+import { ok, parse } from '../../lib/http.ts';
+import { normalizeIranMobile } from '../../lib/phone.ts';
+
+/**
+ * Platform staff (owner / support). They hold no clinic membership, so RLS gives them nothing;
+ * every cross-tenant read or write is a security-definer function that checks platform_staff first.
+ * No function here returns clinical data.
+ */
+const Tenant = z.object({ tenantId: z.string().uuid() });
+
+function mapDbError(e: unknown): never {
+  const code = (e as { code?: string }).code;
+  if (code === '42501') throw Errors.forbidden();
+  if (code === 'P0002') throw Errors.notFound();
+  if (code === '23505') throw Errors.conflict('This slug or manager already exists');
+  if (code === '22023' || code === '23514') throw Errors.unprocessable('Invalid value');
+  throw e;
+}
+
+export async function platformRoutes(app: FastifyInstance) {
+  const deps = app.deps;
+  const P = { preHandler: requireAuth() };
+  const tx = async <R>(req: FastifyRequest, fn: (c: pg.PoolClient) => Promise<R>) => {
+    try {
+      return await withTx(deps.pool, { userId: req.auth!.userId }, fn);
+    } catch (e) {
+      if (e instanceof AppError) throw e;
+      mapDbError(e);
+    }
+  };
+
+  app.get('/platform/me', P, async (req) => tx(req, async (c) => {
+    const r = await c.query<{ role: string }>(
+      `select ps.role from platform_staff ps where ps.user_id = $1 and ps.status = 'active' and app.is_platform(null)`, [req.auth!.userId]);
+    if (!r.rows[0]) throw Errors.forbidden();
+    return ok({ role: r.rows[0].role });
+  }));
+
+  app.get('/platform/tenants', P, async (req) => tx(req, async (c) => ok((await c.query(
+    `select id, slug, name, status, created_at as "createdAt", managers, therapists, reception, patients, last_activity as "lastActivity"
+       from app.platform_tenants()`)).rows)));
+
+  app.post('/platform/tenants', P, async (req, reply) => {
+    const b = parse(z.object({
+      slug: z.string().regex(/^[a-z0-9-]{3,40}$/),
+      name: z.string().trim().min(2).max(200),
+      managerPhone: z.string().min(10).max(16),
+      status: z.enum(['trial', 'active']).default('trial'),
+    }), req.body);
+    const phone = normalizeIranMobile(b.managerPhone);
+    if (!phone) throw Errors.unprocessable('Invalid mobile number');
+    const r = await tx(req, async (c) => (await c.query<{ tenant_id: string; membership_id: string }>(
+      `select tenant_id, membership_id from app.platform_provision($1, $2, $3, $4)`, [b.slug, b.name, phone, b.status])).rows[0]!);
+    reply.code(201);
+    return ok({ tenantId: r.tenant_id, managerMembershipId: r.membership_id });
+  });
+
+  app.post('/platform/tenants/:tenantId/status', P, async (req) => {
+    const { tenantId } = parse(Tenant, req.params);
+    const { status } = parse(z.object({ status: z.enum(['trial', 'active', 'suspended']) }), req.body);
+    await tx(req, (c) => c.query(`select app.platform_set_tenant_status($1, $2)`, [tenantId, status]));
+    return ok({ tenantId, status });
+  });
+
+  app.get('/platform/health', P, async (req) => tx(req, async (c) => {
+    const h = (await c.query<{ j: Record<string, unknown> }>(`select app.platform_health() as j`)).rows[0]!.j;
+    return ok({ ...h, engines: { stt: !!deps.ai.stt, llm: !!deps.ai.llm }, turnConfigured: deps.config.turnUrls.length > 0,
+      uptimeSeconds: Math.round(process.uptime()) });
+  }));
+
+  // ---- Support access ----
+  app.get('/platform/support', P, async (req) => tx(req, async (c) => ok((await c.query(
+    `select id, tenant_id as "tenantId", tenant_name as "tenantName", ticket_ref as "ticketRef", scope, duration_minutes as "durationMinutes",
+            status, expires_at as "expiresAt", active, created_at as "createdAt" from app.support_my_requests()`)).rows)));
+
+  app.post('/platform/support', P, async (req, reply) => {
+    const b = parse(z.object({
+      tenantId: z.string().uuid(),
+      ticketRef: z.string().regex(/^[A-Z0-9-]{3,40}$/),
+      reason: z.string().trim().min(5).max(500),
+      scope: z.enum(['settings', 'members', 'schedule']),
+      durationMinutes: z.number().int().min(15).max(240),
+    }), req.body);
+    const id = await tx(req, async (c) => (await c.query<{ id: string }>(
+      `select app.support_request($1, $2, $3, $4, $5) as id`, [b.tenantId, b.ticketRef, b.reason, b.scope, b.durationMinutes])).rows[0]!.id);
+    reply.code(201);
+    return ok({ id, status: 'pending' });
+  });
+
+  app.get('/platform/support/:tenantId/:scope', P, async (req) => {
+    const p = parse(z.object({ tenantId: z.string().uuid(), scope: z.enum(['settings', 'members', 'schedule']) }), req.params);
+    const data = await tx(req, async (c) => (await c.query<{ j: unknown }>(`select app.support_read_${p.scope}($1) as j`, [p.tenantId])).rows[0]!.j);
+    // The denied attempt is already in the clinic's audit log (written by the same function).
+    if (data === null) throw new AppError(403, 'NO_ACTIVE_GRANT', 'No approved, unexpired support access for this clinic and scope');
+    return ok({ scope: p.scope, data });
+  });
+}

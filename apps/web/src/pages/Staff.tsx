@@ -6,6 +6,7 @@ import {
 } from './StaffScheduling';
 import { CaseList, CaseView, TherapistDashboard } from './TherapistClinical';
 import { VoiceRoom } from './VoiceRoom';
+import { ManagerDashboard, PrivacyAdmin, Reports } from './Manager';
 
 interface Member { id: string; role: Role; status: string; displayName: string | null; phoneMasked: string }
 interface Invitation { id: string; role: Role; status: string; phoneMasked: string; expiresAt: string }
@@ -18,8 +19,8 @@ const statusLabel: Record<string, string> = {
 const TABS: Record<Role, { key: string; label: string }[]> = {
   therapist: [{ key: 'dashboard', label: 'داشبورد' }, { key: 'cases', label: 'مراجعان' }, { key: 'schedule', label: 'برنامه' }, { key: 'requests', label: 'درخواست‌ها' }, { key: 'hours', label: 'ساعات کاری' }, { key: 'profile', label: 'پروفایل' }],
   reception: [{ key: 'schedule', label: 'برنامه کلینیک' }, { key: 'book', label: 'ثبت نوبت' }],
-  clinic_manager: [{ key: 'schedule', label: 'برنامه کلینیک' }, { key: 'book', label: 'ثبت نوبت' }, { key: 'therapists', label: 'درمانگران' },
-    { key: 'staff', label: 'کارکنان' }, { key: 'settings', label: 'تنظیمات' }],
+  clinic_manager: [{ key: 'overview', label: 'داشبورد' }, { key: 'reports', label: 'گزارش‌ها' }, { key: 'schedule', label: 'برنامه کلینیک' }, { key: 'book', label: 'ثبت نوبت' }, { key: 'therapists', label: 'درمانگران' },
+    { key: 'staff', label: 'کارکنان' }, { key: 'privacy', label: 'حریم خصوصی' }, { key: 'settings', label: 'تنظیمات' }],
   patient: [],
 };
 
@@ -62,6 +63,9 @@ export function StaffShell() {
           {tab === 'book' && <DeskBooking />}
           {tab === 'therapists' && <TherapistsAdmin />}
           {tab === 'settings' && <ClinicSettingsForm />}
+          {tab === 'overview' && <ManagerDashboard go={setTab} />}
+          {tab === 'reports' && <Reports />}
+          {tab === 'privacy' && <PrivacyAdmin />}
         </div>
         {tab === 'staff' && <ManagerHome />}
       </main>

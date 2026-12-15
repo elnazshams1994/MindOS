@@ -11,7 +11,7 @@ export interface Homework {
 }
 interface Goal { id: string; horizon: string; status: string; title: string }
 interface MyCare { id: string; careStatus: string; memory: { id: string; content: string; sessionStart: string }[]; goals: Goal[]; homework: Homework[]; progress: ProgressPoint[] }
-export interface Message { id: string; senderRole: 'patient' | 'therapist'; body: string; createdAt: string; readAt: string | null; crisisFlag?: boolean }
+export interface Message { id: string; senderRole: 'patient' | 'therapist'; body: string | null; createdAt: string; readAt: string | null; crisisFlag?: boolean }
 interface Resource { label: string; phone: string }
 
 export const horizonLabel: Record<string, string> = { short: 'کوتاه‌مدت', medium: 'میان‌مدت', long: 'بلندمدت' };
@@ -218,7 +218,7 @@ export function Thread({ messages, me }: { messages: Message[]; me: 'patient' | 
       {messages.map((m) => (
         <div key={m.id} className={'bubble ' + (m.senderRole === me ? 'mine' : 'theirs') + (m.crisisFlag ? ' flagged' : '')}>
           {m.crisisFlag && <span className="small">⚠ نشانه‌ی احتمالی بحران</span>}
-          <p className="pre">{m.body}</p>
+          {m.body === null ? <p className="muted small">این پیام طبق سیاست نگهداری داده‌ی کلینیک حذف شده است.</p> : <p className="pre">{m.body}</p>}
           <span className="small muted">{fmtDateTime(m.createdAt)}{m.senderRole === me && m.readAt ? ' · خوانده شد' : ''}</span>
         </div>
       ))}

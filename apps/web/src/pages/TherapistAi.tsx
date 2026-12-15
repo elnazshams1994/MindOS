@@ -18,14 +18,14 @@ const trendName: Record<string, string> = { improving: 'رو به بهبود', s
 interface Gate { ok: boolean; code?: string; missing?: string[] }
 interface Job { id: string; kind: string; status: string; errorCode: string | null; attempts: number }
 interface SummaryContent { themes: string; interventions: string; plan: string; patientTakeaway: string }
-interface Draft<C> { id: string; status: 'pending_review' | 'accepted' | 'rejected'; model: string; content: C; createdAt: string }
+interface Draft<C> { id: string; status: 'pending_review' | 'accepted' | 'rejected'; model: string; content: C; createdAt: string; purged?: boolean }
 interface SessionAiData {
   enabled: { recording: boolean; stt: boolean; ai: boolean };
   engines: { stt: string | false; llm: string | false };
   gates: { stt: Gate; summary: Gate };
   recordings: { id: string; status: string; createdAt: string; bytes: number }[];
   jobs: Job[];
-  transcript: { id: string; status: 'draft' | 'approved'; version: number; source: string; crisisStatus: 'clear' | 'flagged' | 'unknown'; crisisCategories: string[]; model: string; text: string } | null;
+  transcript: { id: string; status: 'draft' | 'approved'; version: number; source: string; crisisStatus: 'clear' | 'flagged' | 'unknown'; crisisCategories: string[]; model: string; text: string | null; purged?: boolean } | null;
   drafts: Draft<SummaryContent>[];
 }
 
@@ -57,7 +57,7 @@ export function SessionAi({ caseId, appointmentId, writable, onChanged }: { case
   const load = useCallback(async () => {
     const x = await request<SessionAiData>('GET', `/cases/${caseId}/sessions/${appointmentId}/ai`);
     setD(x);
-    setText((t) => (x.transcript && (t === '' || x.transcript.status === 'approved') ? x.transcript.text : t));
+    setText((t) => (x.transcript && (t === '' || x.transcript.status === 'approved') ? x.transcript.text ?? '' : t));
     return x;
   }, [caseId, appointmentId]);
   useEffect(() => { load().catch((e) => setError(e.message)); }, [load]);
@@ -79,7 +79,7 @@ export function SessionAi({ caseId, appointmentId, writable, onChanged }: { case
   const tr = d.transcript;
   const sttJob = d.jobs.find((j) => j.kind === 'stt');
   const sumJob = d.jobs.find((j) => j.kind === 'session_summary');
-  const pending = d.drafts.find((x) => x.status === 'pending_review');
+  const pending = d.drafts.find((x) => x.status === 'pending_review' && !x.purged);
   const retry = (j: Job) => run(() => request('POST', `/ai/jobs/${j.id}/retry`));
 
   return (
@@ -96,7 +96,8 @@ export function SessionAi({ caseId, appointmentId, writable, onChanged }: { case
         </>
       )}
 
-      {tr && (
+      {tr?.purged && <p className="small muted">متن این جلسه طبق سیاست نگهداری داده‌ی کلینیک حذف شده است.</p>}
+      {tr && !tr.purged && tr.text !== null && (
         <section className="ai-block">
           <div className="row between">
             <strong>متن جلسه</strong>
@@ -114,9 +115,9 @@ export function SessionAi({ caseId, appointmentId, writable, onChanged }: { case
           <textarea id={'tr' + tr.id} rows={10} value={text} disabled={!writable || tr.status === 'approved'} onChange={(e) => setText(e.target.value)} />
           {writable && tr.status === 'draft' && (
             <div className="row">
-              <button className="secondary" disabled={text.trim() === tr.text.trim()} onClick={() => run(() => request('PUT', `/transcripts/${tr.id}`, { text }))}>ذخیره‌ی اصلاحات</button>
-              <button className="primary" disabled={text.trim() !== tr.text.trim()} onClick={() => run(() => request('POST', `/transcripts/${tr.id}/approve`))}>تأیید متن</button>
-              {text.trim() !== tr.text.trim() && <span className="small muted">پیش از تأیید، اصلاحات را ذخیره کنید.</span>}
+              <button className="secondary" disabled={text.trim() === (tr.text ?? '').trim()} onClick={() => run(() => request('PUT', `/transcripts/${tr.id}`, { text }))}>ذخیره‌ی اصلاحات</button>
+              <button className="primary" disabled={text.trim() !== (tr.text ?? '').trim()} onClick={() => run(() => request('POST', `/transcripts/${tr.id}/approve`))}>تأیید متن</button>
+              {text.trim() !== (tr.text ?? '').trim() && <span className="small muted">پیش از تأیید، اصلاحات را ذخیره کنید.</span>}
             </div>
           )}
         </section>

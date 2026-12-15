@@ -21,6 +21,8 @@ export const PERMISSIONS = {
   'therapist.profile.self': ['therapist'],
   'therapist.availability.self': ['therapist'],
   'therapists.manage': ['clinic_manager'],
+  // Dashboard, reports, support-access decisions, data requests, retention: aggregates and decisions only (L1/L2).
+  'clinic.admin': ['clinic_manager'],
   'therapy_request.self': ['patient'],
   'care.therapist': ['therapist'],
   'care.patient': ['patient'],

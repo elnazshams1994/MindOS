@@ -80,6 +80,22 @@ export async function request<T>(
   return json.data as T;
 }
 
+/** Authenticated file download (XLSX report, personal data export). The file never touches storage on the server. */
+export async function download(path: string, fallbackName: string): Promise<void> {
+  const go = () => fetch('/api/v1' + path, { headers: accessToken ? { authorization: `Bearer ${accessToken}` } : {}, credentials: 'same-origin' });
+  let r = await go();
+  if (r.status === 401 && accessToken !== null && (await tryRefresh())) r = await go();
+  if (!r.ok) {
+    const json = await r.json().catch(() => ({}));
+    throw new ApiError(r.status, json?.error?.code ?? 'UNKNOWN', messageFor(json?.error?.code, r.status));
+  }
+  const name = r.headers.get('content-disposition')?.match(/filename="([^"]+)"/)?.[1] ?? fallbackName;
+  const url = URL.createObjectURL(await r.blob());
+  const a = document.createElement('a');
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
 /** User-facing messages in Persian; server messages are not shown verbatim. */
 function messageFor(code: string | undefined, status: number): string {
   switch (code) {
@@ -88,6 +104,7 @@ function messageFor(code: string | undefined, status: number): string {
     case 'UNPROCESSABLE': return 'اطلاعات واردشده معتبر نیست.';
     case 'FORBIDDEN': return 'به این بخش دسترسی ندارید.';
     case 'CONSENT_REQUIRED': return 'رضایت لازم ثبت نشده است.';
+    case 'NO_ACTIVE_GRANT': return 'مجوز دسترسی پشتیبانی تأییدشده و معتبری برای این بخش وجود ندارد.';
     case 'FEATURE_DISABLED': return 'این قابلیت برای کلینیک فعال نیست.';
     case 'ENGINE_UNAVAILABLE': return 'سرور پردازش داخلی در دسترس نیست. کار شما بدون آن ادامه پیدا می‌کند.';
     case 'GONE': return 'این لینک دیگر معتبر نیست.';
@@ -101,6 +118,7 @@ export interface Me {
   user: { id: string; phone: string; displayName: string | null };
   activeMembership: { id: string; role: Role; status: 'active' | 'pending_consent' } | null;
   memberships: { id: string; role: Role; status: string; clinicSlug: string; clinicName: string }[];
+  platformRole: 'platform_owner' | 'platform_support' | null;
 }
 export type Role = 'patient' | 'therapist' | 'reception' | 'clinic_manager';
 

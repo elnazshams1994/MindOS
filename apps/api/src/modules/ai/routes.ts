@@ -47,12 +47,12 @@ export async function aiRoutes(app: FastifyInstance) {
     const jobs = await c.query(`select * from ai_jobs where therapy_case_id = $1 and (appointment_id = $2 or recording_id = any($3::uuid[]))
       order by created_at desc`, [caseId, appointmentId, recs.rows.map((r) => r.id)]);
     const t = await c.query<{ id: string; status: string; current_version: number; crisis_status: string; crisis_categories: string[];
-      model_name: string; model_version: string; duration_sec: number | null; text_enc: Buffer; source: string }>(
-      `select t.id, t.status, t.current_version, t.crisis_status, t.crisis_categories, t.model_name, t.model_version, t.duration_sec, v.text_enc, v.source
-         from transcripts t join transcript_versions v on v.transcript_id = t.id and v.version = t.current_version
+      model_name: string; model_version: string; duration_sec: number | null; text_enc: Buffer | null; source: string | null; purged_at: Date | null }>(
+      `select t.id, t.status, t.current_version, t.crisis_status, t.crisis_categories, t.model_name, t.model_version, t.duration_sec, v.text_enc, v.source, t.purged_at
+         from transcripts t left join transcript_versions v on v.transcript_id = t.id and v.version = t.current_version
         where t.appointment_id = $1 and t.therapy_case_id = $2 order by t.created_at desc limit 1`, [appointmentId, caseId]);
-    const drafts = await c.query<{ id: string; status: string; content_enc: Buffer; model_name: string; model_version: string; prompt_version: string; created_at: Date }>(
-      `select id, status, content_enc, model_name, model_version, prompt_version, created_at from ai_drafts
+    const drafts = await c.query<{ id: string; status: string; content_enc: Buffer; model_name: string; model_version: string; prompt_version: string; created_at: Date; purged_at: Date | null }>(
+      `select id, status, content_enc, model_name, model_version, prompt_version, created_at, purged_at from ai_drafts
         where appointment_id = $1 and therapy_case_id = $2 and kind = 'session_summary' order by created_at desc`, [appointmentId, caseId]);
     const gates = {
       stt: await checkGate(c, caseId, 'stt'),
@@ -69,11 +69,13 @@ export async function aiRoutes(app: FastifyInstance) {
       transcript: tr ? {
         id: tr.id, status: tr.status, version: tr.current_version, source: tr.source, crisisStatus: tr.crisis_status, crisisCategories: tr.crisis_categories,
         model: `${tr.model_name}/${tr.model_version}`, durationSec: tr.duration_sec,
-        text: await s.dec('transcript_versions', 'text', `${tr.id}:${tr.current_version}`, tr.text_enc),
+        purged: !!tr.purged_at,
+        text: tr.purged_at ? null : await s.dec('transcript_versions', 'text', `${tr.id}:${tr.current_version}`, tr.text_enc),
       } : null,
       drafts: await Promise.all(drafts.rows.map(async (d) => ({
         id: d.id, status: d.status, model: `${d.model_name}/${d.model_version}`, promptVersion: d.prompt_version, createdAt: d.created_at,
-        content: await s.decJson('ai_drafts', 'content', d.id, d.content_enc),
+        purged: !!d.purged_at,
+        content: d.purged_at ? null : await s.decJson('ai_drafts', 'content', d.id, d.content_enc),
       }))),
     });
   }));
@@ -96,6 +98,7 @@ export async function aiRoutes(app: FastifyInstance) {
     const r = await c.query<{ id: string; therapy_case_id: string; appointment_id: string; status: string; current_version: number }>(
       `select id, therapy_case_id, appointment_id, status, current_version from transcripts where id = $1 for update`, [id]);
     if (!r.rows[0]) throw Errors.notFound(); // RLS: therapist of the case only
+    if ((await c.query('select 1 from transcripts where id = $1 and purged_at is not null', [id])).rowCount) throw Errors.conflict('Removed by the retention policy');
     return r.rows[0];
   }
 
@@ -146,8 +149,9 @@ export async function aiRoutes(app: FastifyInstance) {
   // ---- Drafts: explicit accept (optionally edited) or reject. The AI never approves anything. ----
   async function loadDraft(c: pg.PoolClient, id: string) {
     const r = await c.query<{ id: string; kind: string; status: string; therapy_case_id: string; appointment_id: string | null }>(
-      `select id, kind, status, therapy_case_id, appointment_id from ai_drafts where id = $1 for update`, [id]);
+      `select id, kind, status, therapy_case_id, appointment_id, purged_at from ai_drafts where id = $1 for update`, [id]);
     if (!r.rows[0]) throw Errors.notFound();
+    if ((r.rows[0] as { purged_at?: Date | null }).purged_at) throw Errors.conflict('Removed by the retention policy');
     if (r.rows[0].status !== 'pending_review') throw Errors.conflict('Already reviewed');
     return r.rows[0];
   }
@@ -204,7 +208,7 @@ export async function aiRoutes(app: FastifyInstance) {
     const { caseId } = parse(z.object({ caseId: z.string().uuid() }), req.params);
     const cs = await loadCase(c, req, ctx, caseId);
     const d = await c.query<{ id: string; status: string; content_enc: Buffer; model_name: string; model_version: string; created_at: Date; input_refs: unknown }>(
-      `select id, status, content_enc, model_name, model_version, created_at, input_refs from ai_drafts where therapy_case_id = $1 and kind = 'progress_analysis'
+      `select id, status, content_enc, model_name, model_version, created_at, input_refs from ai_drafts where therapy_case_id = $1 and kind = 'progress_analysis' and purged_at is null
         order by created_at desc limit 5`, [caseId]);
     const j = await c.query(`select * from ai_jobs where therapy_case_id = $1 and kind = 'progress_analysis' order by created_at desc limit 1`, [caseId]);
     const g = await checkGate(c, caseId, 'progress_analysis');

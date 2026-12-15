@@ -1,7 +1,8 @@
 import type pg from 'pg';
 
 type Kind = 'appointment_confirmed' | 'appointment_cancelled' | 'appointment_reminder' | 'care_request' | 'waitlist_slot_open' | 'payment_required'
-  | 'crisis_alert' | 'new_message' | 'homework_assigned' | 'memory_shared' | 'voice_session_ready';
+  | 'crisis_alert' | 'new_message' | 'homework_assigned' | 'memory_shared' | 'voice_session_ready'
+  | 'support_access_request' | 'data_request';
 
 /** Queues a notification. Payload is ids only — texts are rendered at send time and never contain clinical content. */
 export async function notify(

@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { request } from '../lib/api';
+import { download, request } from '../lib/api';
+import { fmtDateTime } from '../lib/format';
 import { navigate, usePath } from '../lib/router';
 import { useSession } from '../lib/session';
 import { consentText, decide, type ConsentState } from './Consent';
@@ -103,8 +104,47 @@ function Profile() {
         ))}
       </div>
       {error && <p className="error" role="alert">{error}</p>}
+      <MyData />
       <p className="muted small">وارد شده با {me?.user.phone.replace('+98', '0')}</p>
       <button className="secondary" onClick={logout}>خروج از حساب</button>
     </section>
+  );
+}
+
+interface DataRequest { id: string; kind: string; status: string; outcome: string | null; createdAt: string }
+
+/** Data-subject rights: a copy of everything the patient can see, and a request to close the account. */
+function MyData() {
+  const [list, setList] = useState<DataRequest[]>([]);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const load = () => request<DataRequest[]>('GET', '/me/data-requests').then(setList).catch(() => {});
+  useEffect(() => { load(); }, []);
+  const pending = list.find((d) => d.kind === 'deletion' && d.status === 'pending');
+  const lastDeletion = list.find((d) => d.kind === 'deletion' && d.status !== 'pending');
+  async function exportData() {
+    setError(''); setBusy(true);
+    try { await download('/me/data-export', 'mindos-my-data.json'); await load(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  async function requestDeletion() {
+    if (!confirm('درخواست بستن حساب و حذف اطلاعات شما برای مدیر کلینیک ارسال شود؟ پس از تأیید، دیگر به این کلینیک دسترسی نخواهید داشت.')) return;
+    setError('');
+    try { await request('POST', '/me/deletion-request'); await load(); } catch (e) { setError((e as Error).message); }
+  }
+  return (
+    <>
+      <h3>داده‌های من</h3>
+      <div className="card">
+        <p className="small">یک نسخه از همه‌ی اطلاعاتی که در MindOS می‌بینید (نوبت‌ها، پیام‌ها، تمرین‌ها، ثبت حال، رضایت‌ها) را دریافت کنید. فایل فقط روی دستگاه شما ذخیره می‌شود.</p>
+        <button className="secondary" disabled={busy} onClick={exportData}>{busy ? 'در حال آماده‌سازی…' : 'دریافت داده‌های من'}</button>
+        <hr />
+        <p className="small">می‌توانید درخواست بستن حساب و حذف اطلاعات خود را بدهید. مدیر کلینیک درخواست را بررسی می‌کند. سوابق بالینی ممکن است طبق الزامات قانونی برای مدت مشخصی نزد کلینیک بماند.</p>
+        {pending
+          ? <p className="note small">درخواست حذف شما در {fmtDateTime(pending.createdAt)} ثبت شد و در انتظار بررسی است.</p>
+          : <button className="link danger" onClick={requestDeletion}>درخواست حذف حساب</button>}
+        {lastDeletion?.status === 'rejected' && <p className="small muted">درخواست قبلی شما پذیرفته نشد. برای توضیح با کلینیک تماس بگیرید.</p>}
+        {error && <p className="error" role="alert">{error}</p>}
+      </div>
+    </>
   );
 }

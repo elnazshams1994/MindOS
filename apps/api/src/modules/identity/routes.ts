@@ -34,8 +34,11 @@ export async function identityRoutes(app: FastifyInstance) {
         [a.userId],
       );
       const user = u.rows[0]!;
+      const p = await c.query<{ owner: boolean; any: boolean }>(`select app.is_platform('platform_owner') as owner, app.is_platform(null) as any`);
+      const platformRole = p.rows[0]!.owner ? 'platform_owner' : p.rows[0]!.any ? 'platform_support' : null;
       return ok({
         user: { id: user.id, phone: user.phone_e164, displayName: user.display_name },
+        platformRole,
         activeMembership: a.membership
           ? { id: a.membership.id, role: a.membership.role, status: a.membership.status }
           : null,

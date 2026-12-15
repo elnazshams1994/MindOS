@@ -4,6 +4,7 @@ import type { Deps } from '../../lib/types.ts';
 import { lockAppointment, transition } from '../scheduling/core.ts';
 import { GRACE_MINUTES } from '../voice/authorize.ts';
 import { runAiTick } from '../ai/pipeline.ts';
+import { runRetentionTick } from '../retention/engine.ts';
 
 /**
  * Background work (in-process for the MVP; moves to a queue with the AI/STT jobs in Phase 5):
@@ -94,5 +95,9 @@ export function startWorker(deps: Deps, intervalMs = 15_000, log: (e: unknown) =
     aiRunning = true;
     try { await runAiTick(deps); } catch (e) { log(e); } finally { aiRunning = false; }
   }, intervalMs);
-  return () => { clearInterval(timer); clearInterval(aiTimer); };
+  // Retention: hourly, and once shortly after start.
+  const retention = async () => { try { await runRetentionTick(deps); } catch (e) { log(e); } };
+  const retentionStart = setTimeout(retention, 60_000);
+  const retentionTimer = setInterval(retention, 60 * 60_000);
+  return () => { clearInterval(timer); clearInterval(aiTimer); clearTimeout(retentionStart); clearInterval(retentionTimer); };
 }
