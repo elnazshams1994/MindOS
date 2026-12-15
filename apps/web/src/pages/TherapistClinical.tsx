@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { canEnterVoice } from './PatientCare';
+import { ProgressAnalysis, SessionAi } from './TherapistAi';
 import { measureLabel, ProgressChart, type ProgressPoint } from '../components/ProgressChart';
 import { request } from '../lib/api';
 import { apptStatusLabel, fmtDateTime, fmtDay, fmtTime, modeLabel } from '../lib/format';
@@ -130,11 +131,11 @@ export function CaseView({ caseId, back }: { caseId: string; back: () => void })
         {SECTIONS.map((s) => <button key={s.key} className={'chip' + (section === s.key ? ' on' : '')} onClick={() => setSection(s.key)}>{s.label}</button>)}
       </div>
       {error && <p className="error" role="alert">{error}</p>}
-      {section === 'sessions' && d.sessions.map((s) => <SessionSummary key={s.id} caseId={caseId} s={s} run={run} writable={writable} />)}
+      {section === 'sessions' && d.sessions.map((s) => <SessionSummary key={s.id + ':' + (s.summary?.version ?? 0)} caseId={caseId} s={s} run={run} writable={writable} />)}
       {section === 'notes' && <Notes d={d} run={run} writable={writable} />}
       {section === 'goals' && <Goals d={d} run={run} writable={writable} />}
       {section === 'homework' && <HomeworkAdmin d={d} run={run} writable={writable} />}
-      {section === 'progress' && <ProgressAdmin d={d} run={run} writable={writable} />}
+      {section === 'progress' && <><ProgressAdmin d={d} run={run} writable={writable} /><ProgressAnalysis caseId={caseId} writable={writable} /></>}
       {section === 'memory' && <MemoryAdmin d={d} run={run} writable={writable} />}
       {section === 'messages' && <TherapistMessages caseId={caseId} writable={writable} />}
     </section>
@@ -185,6 +186,7 @@ function SessionSummary({ caseId, s, run, writable }: { caseId: string; s: CaseD
               {sm?.status === 'approved' && <p className="small muted">خلاصه‌ی تأییدشده قابل تغییر نیست.</p>}
             </div>
           )}
+          <SessionAi caseId={caseId} appointmentId={s.id} writable={writable} onChanged={() => run(async () => {})} />
         </>
       )}
     </article>

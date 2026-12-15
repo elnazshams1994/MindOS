@@ -10,6 +10,7 @@ import { MockGateway } from '../src/modules/payments/gateway.ts';
 import type { Deps } from '../src/lib/types.ts';
 import { FieldCrypto, LocalKeyProvider } from '../src/lib/field-crypto.ts';
 import { MemoryObjectStore } from '../src/modules/voice/store.ts';
+import { DevLlmEngine, DevSttEngine } from '../src/modules/ai/engines.ts';
 
 export const MANAGER_A = '+989120000101';
 export const MANAGER_B = '+989120000201';
@@ -39,7 +40,7 @@ export async function makeApp(overrides: { authRateLimitMax?: number; otpMaxPerW
   const sms = new MemorySms();
   const gateway = new MockGateway(config.API_ORIGIN);
   const deps: Deps = {
-    config, pool, sms, gateway, fieldCrypto: new FieldCrypto(new LocalKeyProvider(config.MINDOS_KEK)), objectStore: new MemoryObjectStore(), tokens: new TokenService(config.JWT_SECRET, config.accessTokenTtlSec),
+    config, pool, sms, gateway, fieldCrypto: new FieldCrypto(new LocalKeyProvider(config.MINDOS_KEK)), objectStore: new MemoryObjectStore(), ai: { stt: new DevSttEngine(), llm: new DevLlmEngine() }, tokens: new TokenService(config.JWT_SECRET, config.accessTokenTtlSec),
     authRateLimitMax: overrides.authRateLimitMax ?? 10_000,
     globalRateLimitMax: 100_000,
   };

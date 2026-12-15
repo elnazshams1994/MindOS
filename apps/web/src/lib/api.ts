@@ -87,7 +87,9 @@ function messageFor(code: string | undefined, status: number): string {
     case 'RATE_LIMITED': return 'تعداد درخواست‌ها زیاد بود. چند دقیقه بعد دوباره امتحان کنید.';
     case 'UNPROCESSABLE': return 'اطلاعات واردشده معتبر نیست.';
     case 'FORBIDDEN': return 'به این بخش دسترسی ندارید.';
-    case 'CONSENT_REQUIRED': return 'لطفاً ابتدا رضایت‌نامه‌ها را تأیید کنید.';
+    case 'CONSENT_REQUIRED': return 'رضایت لازم ثبت نشده است.';
+    case 'FEATURE_DISABLED': return 'این قابلیت برای کلینیک فعال نیست.';
+    case 'ENGINE_UNAVAILABLE': return 'سرور پردازش داخلی در دسترس نیست. کار شما بدون آن ادامه پیدا می‌کند.';
     case 'GONE': return 'این لینک دیگر معتبر نیست.';
     case 'CONFLICT': return 'این عملیات قبلاً انجام شده است.';
     case 'NOT_FOUND': return 'موردی پیدا نشد.';

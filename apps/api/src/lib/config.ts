@@ -17,6 +17,14 @@ const Env = z.object({
   TURN_SECRET: z.string().min(16).optional(),
   /** Where encrypted recording chunks are written in development (production: MinIO adapter, Phase 7). */
   OBJECT_STORE_DIR: z.string().default('.data/objects'),
+  /** STT/AI engines: self-hosted only. 'dev' = synthetic output for development and tests. */
+  AI_ENGINE: z.enum(['none', 'dev', 'selfhosted']).default('none'),
+  STT_URL: z.string().url().optional(),
+  STT_MODEL: z.string().default('Systran/faster-whisper-large-v3'),
+  LLM_URL: z.string().url().optional(),
+  LLM_MODEL: z.string().default('unset'),
+  /** Extra internal host names allowed for the engines (private IPs, localhost, *.internal are always allowed). */
+  AI_ALLOWED_HOSTS: z.string().optional(),
 });
 
 export type Config = Omit<z.infer<typeof Env>, 'API_ORIGIN'> & {
@@ -48,6 +56,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (isProd && (c.SMS_PROVIDER === 'dev-outbox' || c.SMS_PROVIDER === 'memory')) {
     throw new Error('A real SMS provider adapter is required outside development/test');
   }
+  if (isProd && c.AI_ENGINE === 'dev') throw new Error('AI_ENGINE=dev produces synthetic output and is not allowed outside development/test');
   if (isProd && (!c.TURN_URLS || !c.TURN_SECRET)) {
     throw new Error('TURN_URLS and TURN_SECRET are required outside development/test');
   }

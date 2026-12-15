@@ -13,6 +13,7 @@ import { resolveToken } from '../auth/session.ts';
 import { CURRENT_POLICY_VERSIONS } from '../consent/routes.ts';
 import { notify } from '../notifications/service.ts';
 import { lockAppointment, transition } from '../scheduling/core.ts';
+import { enqueue, GateError } from '../ai/pipeline.ts';
 import { authorizeVoice, hasConsent, iceConfig, windowOf, type VoiceCtx } from './authorize.ts';
 
 type Party = 'patient' | 'therapist';
@@ -407,9 +408,14 @@ export async function voiceRoutes(app: FastifyInstance) {
         throw Errors.conflict('Recording is missing chunks');
       }
       await c.query(`update recordings set status = 'available', finalized_at = now() where id = $1`, [id]);
+      // Transcription starts automatically when the clinic and the patient allow it; otherwise nothing happens.
+      const rc = await c.query<{ therapy_case_id: string; appointment_id: string }>(
+        `select r.therapy_case_id, v.appointment_id from recordings r join voice_sessions v on v.id = r.voice_session_id where r.id = $1`, [id]);
+      const sttJob = await enqueue(c, deps, ctx, { kind: 'stt', caseId: rc.rows[0]!.therapy_case_id, recordingId: id, appointmentId: rc.rows[0]!.appointment_id, correlationId: req.id })
+        .catch((e) => { if (e instanceof GateError) return null; throw e; });
       await audit(c, { tenantId: ctx.tenantId, actorUserId: ctx.userId, actorRole: ctx.role, action: 'voice.recording.finalize',
         resourceType: 'recording', resourceId: id, result: 'success', correlationId: req.id, ip: req.ip });
-      return ok({ id, status: 'available' });
+      return ok({ id, status: 'available', sttJob });
     });
   });
 }

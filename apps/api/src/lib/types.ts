@@ -5,6 +5,7 @@ import type { SmsSender } from '../modules/auth/sms.ts';
 import type { PaymentGateway } from '../modules/payments/gateway.ts';
 import type { FieldCrypto } from './field-crypto.ts';
 import type { ObjectStore } from '../modules/voice/store.ts';
+import type { AiEngines } from '../modules/ai/engines.ts';
 
 export type Role = 'patient' | 'therapist' | 'reception' | 'clinic_manager';
 
@@ -30,6 +31,8 @@ export interface Deps {
   gateway: PaymentGateway;
   fieldCrypto: FieldCrypto;
   objectStore: ObjectStore;
+  /** Self-hosted STT/LLM engines (null = not configured; jobs then wait). */
+  ai: AiEngines;
   /** Per-IP limit for /auth/* endpoints per minute. */
   authRateLimitMax?: number;
   /** Per-IP limit for all endpoints per minute. */

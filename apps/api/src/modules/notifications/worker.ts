@@ -3,6 +3,7 @@ import { faDateTime } from '../../lib/time.ts';
 import type { Deps } from '../../lib/types.ts';
 import { lockAppointment, transition } from '../scheduling/core.ts';
 import { GRACE_MINUTES } from '../voice/authorize.ts';
+import { runAiTick } from '../ai/pipeline.ts';
 
 /**
  * Background work (in-process for the MVP; moves to a queue with the AI/STT jobs in Phase 5):
@@ -86,5 +87,12 @@ export function startWorker(deps: Deps, intervalMs = 15_000, log: (e: unknown) =
     running = true;
     try { await runWorkerTick(deps); } catch (e) { log(e); } finally { running = false; }
   }, intervalMs);
-  return () => clearInterval(timer);
+  // STT/AI jobs can take minutes: a separate loop so reminders and SMS are never held up behind them.
+  let aiRunning = false;
+  const aiTimer = setInterval(async () => {
+    if (aiRunning) return;
+    aiRunning = true;
+    try { await runAiTick(deps); } catch (e) { log(e); } finally { aiRunning = false; }
+  }, intervalMs);
+  return () => { clearInterval(timer); clearInterval(aiTimer); };
 }
