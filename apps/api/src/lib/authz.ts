@@ -35,6 +35,9 @@ export const PERMISSIONS = {
   'clinical.therapist': ['therapist'],
   'clinical.patient': ['patient'],
   'private_notes.self': ['patient'],
+  // Online voice sessions: parties of the appointment only (checked per session in voice/authorize.ts).
+  'voice.join': ['patient', 'therapist'],
+  'voice.record': ['therapist'],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Permission = keyof typeof PERMISSIONS;

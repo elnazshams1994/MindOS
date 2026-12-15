@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { canEnterVoice } from './PatientCare';
 import { measureLabel, ProgressChart, type ProgressPoint } from '../components/ProgressChart';
 import { request } from '../lib/api';
 import { apptStatusLabel, fmtDateTime, fmtDay, fmtTime, modeLabel } from '../lib/format';
@@ -9,12 +10,12 @@ const crisisLabel: Record<string, string> = { suicidal_ideation: 'افکار خ�
 const summaryStatusLabel: Record<string, string> = { draft: 'پیش‌نویس', under_review: 'در انتظار بازبینی', approved: 'تأییدشده', rejected: 'ردشده' };
 
 interface Dashboard {
-  today: { id: string; start: string; status: string; mode: string; type: string; caseId: string | null; patientFirstName: string | null; patientLastName: string | null }[];
+  today: { id: string; start: string; end: string; status: string; mode: string; type: string; caseId: string | null; patientFirstName: string | null; patientLastName: string | null }[];
   crisisAlerts: { id: string; caseId: string; categories: string[]; status: string; createdAt: string; patientFirstName: string | null; patientLastName: string | null }[];
   unreadMessages: number; homeworkToReview: number; summariesPending: number;
 }
 
-export function TherapistDashboard({ openCase }: { openCase: (id: string) => void }) {
+export function TherapistDashboard({ openCase, joinVoice }: { openCase: (id: string) => void; joinVoice?: (appointmentId: string) => void }) {
   const [d, setD] = useState<Dashboard | null>(null);
   const [error, setError] = useState('');
   const load = useCallback(() => request<Dashboard>('GET', '/therapist/dashboard').then(setD), []);
@@ -49,10 +50,13 @@ export function TherapistDashboard({ openCase }: { openCase: (id: string) => voi
         <h3>امروز</h3>
         {d.today.length === 0 && <p className="muted">امروز جلسه‌ای ندارید.</p>}
         {d.today.map((a) => (
-          <button key={a.id} className="list-button" onClick={() => a.caseId && openCase(a.caseId)} disabled={!a.caseId}>
-            <span>{fmtTime(a.start)} · {name(a.patientFirstName, a.patientLastName)}</span>
-            <span className="small muted">{modeLabel[a.mode]} · {apptStatusLabel[a.status]}</span>
-          </button>
+          <div key={a.id} className="today-item">
+            <button className="list-button" onClick={() => a.caseId && openCase(a.caseId)} disabled={!a.caseId}>
+              <span>{fmtTime(a.start)} · {name(a.patientFirstName, a.patientLastName)}</span>
+              <span className="small muted">{modeLabel[a.mode]} · {apptStatusLabel[a.status]}</span>
+            </button>
+            {joinVoice && canEnterVoice(a) && <button className="primary" onClick={() => joinVoice(a.id)}>ورود به جلسه‌ی آنلاین</button>}
+          </div>
         ))}
       </section>
       <section className="card">

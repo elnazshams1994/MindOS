@@ -146,6 +146,13 @@ export function TherapyRequestWizard() {
   );
 }
 
+/** The online room opens 10 minutes before the start (the server enforces the same window). */
+export function canEnterVoice(a: { mode: string; status: string; start: string; end: string }) {
+  const now = Date.now();
+  return a.mode === 'online' && ['confirmed', 'checked_in', 'in_progress'].includes(a.status)
+    && now >= new Date(a.start).getTime() - 10 * 60_000 && now <= new Date(a.end).getTime() + 15 * 60_000;
+}
+
 export function PatientAppointments() {
   const { items, reload } = useAppointments();
   const [care, setCare] = useState<Care[]>([]);
@@ -202,6 +209,7 @@ export function PatientAppointments() {
           <p className="small">{a.therapistName} · {modeLabel[a.mode]} · <span className="badge">{apptStatusLabel[a.status]}</span>
             {a.paymentStatus !== 'not_required' && <> · {paymentLabel[a.paymentStatus]}</>}</p>
           <div className="row">
+            {canEnterVoice(a) && <button className="primary" onClick={() => navigate(`/voice/${a.id}`)}>ورود به جلسه‌ی آنلاین</button>}
             {a.paymentStatus === 'pending' && <button className="primary" disabled={busy} onClick={() => pay(a)}>پرداخت {fmtToman(a.feeRials)}</button>}
             {['pending_confirmation', 'confirmed'].includes(a.status) && <button className="link" disabled={busy} onClick={() => cancel(a)}>لغو نوبت</button>}
           </div>

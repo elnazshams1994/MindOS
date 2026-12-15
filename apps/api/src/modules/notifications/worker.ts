@@ -2,6 +2,7 @@ import { withTx } from '../../lib/db.ts';
 import { faDateTime } from '../../lib/time.ts';
 import type { Deps } from '../../lib/types.ts';
 import { lockAppointment, transition } from '../scheduling/core.ts';
+import { GRACE_MINUTES } from '../voice/authorize.ts';
 
 /**
  * Background work (in-process for the MVP; moves to a queue with the AI/STT jobs in Phase 5):
@@ -21,6 +22,9 @@ export async function runWorkerTick(deps: Deps): Promise<{ expired: number; sent
       expired++;
     });
   }
+
+  // Voice sessions past their window end; unfinished recordings become 'incomplete'.
+  await deps.pool.query(`select app.end_overdue_voice_sessions($1)`, [GRACE_MINUTES]);
 
   const claimed = await deps.pool.query<{ id: string; tenant_id: string; user_id: string }>(`select * from app.claim_due_notifications(50)`);
   for (const n of claimed.rows) {
@@ -52,6 +56,7 @@ export async function runWorkerTick(deps: Deps): Promise<{ expired: number; sent
         row.kind === 'appointment_reminder' ? `MindOS\nیادآوری نوبت شما در ${row.clinic}:\n${when}`
         : row.kind === 'appointment_confirmed' ? `MindOS\nنوبت شما در ${row.clinic} تأیید شد:\n${when}`
         : crisis ? `MindOS\nیک پیام فوری از یکی از مراجعان شما در ${row.clinic} رسیده است. لطفاً هرچه زودتر برنامه را بررسی کنید.`
+        : row.kind === 'voice_session_ready' ? `MindOS\nدرمانگر شما وارد جلسه‌ی آنلاین ${row.clinic} شده است. برای ورود، برنامه را باز کنید.`
         : row.kind === 'waitlist_slot_open' ? `MindOS\nدر ${row.clinic} یک نوبت خالی شد. برای رزرو وارد برنامه شوید.`
         : null;
       if (!text) {

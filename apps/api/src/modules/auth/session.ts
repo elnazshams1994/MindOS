@@ -62,8 +62,12 @@ export function clearRefreshCookie(reply: FastifyReply) {
 export async function resolveAuth(req: FastifyRequest): Promise<AuthContext | null> {
   const header = req.headers.authorization;
   if (!header?.startsWith('Bearer ')) return null;
-  const deps = req.server.deps;
-  const claims = await deps.tokens.verify(header.slice(7));
+  return resolveToken(req.server.deps, header.slice(7));
+}
+
+/** Same as resolveAuth for a raw access token (used by the voice WebSocket, whose token arrives in a message). */
+export async function resolveToken(deps: Deps, token: string): Promise<AuthContext | null> {
+  const claims = await deps.tokens.verify(token);
   if (!claims) return null;
 
   return withTx(deps.pool, { userId: claims.sub }, async (c) => {

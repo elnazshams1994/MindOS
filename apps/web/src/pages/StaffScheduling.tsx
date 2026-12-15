@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { canEnterVoice } from './PatientCare';
 import { SlotPicker } from '../components/SlotPicker';
 import { request } from '../lib/api';
 import {
@@ -9,7 +10,7 @@ import {
 const DAY = 86_400_000;
 
 /** Week schedule. Therapist: own appointments. Desk (reception/manager): whole clinic. L2 data only. */
-export function ScheduleView({ desk }: { desk: boolean }) {
+export function ScheduleView({ desk, joinVoice }: { desk: boolean; joinVoice?: (appointmentId: string) => void }) {
   const [weekStart, setWeekStart] = useState(() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); });
   const [items, setItems] = useState<Appointment[]>([]);
   const [error, setError] = useState('');
@@ -56,6 +57,7 @@ export function ScheduleView({ desk }: { desk: boolean }) {
                     <td>{modeLabel[a.mode]}{a.type === 'initial_consultation' ? ' · جلسه اول' : ''}</td>
                     <td><span className="badge">{apptStatusLabel[a.status]}</span> {paymentLabel[a.paymentStatus] && <span className="small muted">{paymentLabel[a.paymentStatus]}</span>}</td>
                     <td className="actions">
+                      {joinVoice && canEnterVoice(a) && <button className="primary" onClick={() => joinVoice(a.id)}>ورود به جلسه‌ی آنلاین</button>}
                       {desk && a.status === 'confirmed' && <button className="link" onClick={() => act(a.id, 'check-in')}>پذیرش</button>}
                       {['confirmed', 'checked_in'].includes(a.status) && started && <button className="link" onClick={() => act(a.id, 'start')}>شروع جلسه</button>}
                       {['checked_in', 'in_progress'].includes(a.status) && <button className="link" onClick={() => act(a.id, 'complete')}>برگزار شد</button>}

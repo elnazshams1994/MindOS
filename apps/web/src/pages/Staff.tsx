@@ -5,6 +5,7 @@ import {
   AvailabilityEditor, CareRequests, ClinicSettingsForm, DeskBooking, ScheduleView, TherapistProfileForm, TherapistsAdmin,
 } from './StaffScheduling';
 import { CaseList, CaseView, TherapistDashboard } from './TherapistClinical';
+import { VoiceRoom } from './VoiceRoom';
 
 interface Member { id: string; role: Role; status: string; displayName: string | null; phoneMasked: string }
 interface Invitation { id: string; role: Role; status: string; phoneMasked: string; expiresAt: string }
@@ -29,7 +30,15 @@ export function StaffShell() {
   const tabs = role ? TABS[role] : [];
   const [tab, setTab] = useState(tabs[0]?.key ?? 'schedule');
   const [caseId, setCaseId] = useState<string | null>(null);
-  const openCase = (id: string) => { setCaseId(id); setTab('cases'); };
+  const [voiceId, setVoiceId] = useState<string | null>(null);
+  const openCase = (id: string) => { setVoiceId(null); setCaseId(id); setTab('cases'); };
+  if (voiceId) {
+    return (
+      <div className="staff"><main className="content">
+        <VoiceRoom appointmentId={voiceId} onExit={() => setVoiceId(null)} onOpenCase={openCase} />
+      </main></div>
+    );
+  }
   return (
     <div className="staff">
       <header className="topbar">
@@ -44,9 +53,9 @@ export function StaffShell() {
       </nav>
       <main className="content wide">
         <div className="grid">
-          {tab === 'dashboard' && <TherapistDashboard openCase={openCase} />}
+          {tab === 'dashboard' && <TherapistDashboard openCase={openCase} joinVoice={setVoiceId} />}
           {tab === 'cases' && (caseId ? <CaseView caseId={caseId} back={() => setCaseId(null)} /> : <CaseList openCase={openCase} />)}
-          {tab === 'schedule' && <ScheduleView desk={role !== 'therapist'} />}
+          {tab === 'schedule' && <ScheduleView desk={role !== 'therapist'} joinVoice={role === 'therapist' ? setVoiceId : undefined} />}
           {tab === 'requests' && <CareRequests />}
           {tab === 'hours' && <AvailabilityEditor path="/therapist/availability" />}
           {tab === 'profile' && <TherapistProfileForm />}

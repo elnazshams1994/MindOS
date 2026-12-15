@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import cookie from '@fastify/cookie';
 import helmet from '@fastify/helmet';
+import websocket from '@fastify/websocket';
 import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { AppError } from './lib/errors.ts';
@@ -13,6 +14,7 @@ import { consentRoutes } from './modules/consent/routes.ts';
 import { identityRoutes } from './modules/identity/routes.ts';
 import { careRoutes } from './modules/care/routes.ts';
 import { clinicalRoutes } from './modules/clinical/routes.ts';
+import { voiceRoutes } from './modules/voice/routes.ts';
 import { notificationRoutes } from './modules/notifications/routes.ts';
 import { paymentRoutes } from './modules/payments/routes.ts';
 import { schedulingRoutes } from './modules/scheduling/routes.ts';
@@ -42,7 +44,8 @@ export async function buildApp(deps: Deps, opts: { logger?: boolean } = {}): Pro
 
   await app.register(helmet, { contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } } });
   await app.register(cookie);
-  await app.register(rateLimit, { max: deps.globalRateLimitMax ?? 300, timeWindow: '1 minute' });
+  await app.register(websocket, { options: { maxPayload: 64 * 1024 } });
+  await app.register(rateLimit, { max: deps.globalRateLimitMax ?? 300, timeWindow: '1 minute', keyGenerator: (req) => req.ip || 'unknown' });
 
   app.addHook('onSend', async (req, reply) => {
     reply.header('x-correlation-id', req.id);
@@ -80,6 +83,7 @@ export async function buildApp(deps: Deps, opts: { logger?: boolean } = {}): Pro
       await api.register(paymentRoutes);
       await api.register(notificationRoutes);
       await api.register(clinicalRoutes);
+      await api.register(voiceRoutes);
     },
     { prefix: '/api/v1' },
   );

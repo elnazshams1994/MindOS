@@ -12,6 +12,11 @@ const Env = z.object({
   API_ORIGIN: z.string().url().optional(),
   /** Key-encryption key for field encryption (32 bytes, base64). Dev/test only — production uses Vault/KMS. */
   MINDOS_KEK: z.string().min(40),
+  /** TURN for voice sessions (coturn, use-auth-secret). Comma-separated turn:/turns: URLs. Required outside dev. */
+  TURN_URLS: z.string().optional(),
+  TURN_SECRET: z.string().min(16).optional(),
+  /** Where encrypted recording chunks are written in development (production: MinIO adapter, Phase 7). */
+  OBJECT_STORE_DIR: z.string().default('.data/objects'),
 });
 
 export type Config = Omit<z.infer<typeof Env>, 'API_ORIGIN'> & {
@@ -26,6 +31,9 @@ export type Config = Omit<z.infer<typeof Env>, 'API_ORIGIN'> & {
   otpMaxPerWindow: number;
   otpWindowSec: number;
   invitationTtlSec: number;
+  turnUrls: string[];
+  /** Production relays all media through TURN, so the two parties never learn each other's IP address. */
+  voiceRelayOnly: boolean;
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -39,6 +47,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const isProd = c.NODE_ENV === 'production' || c.NODE_ENV === 'staging';
   if (isProd && (c.SMS_PROVIDER === 'dev-outbox' || c.SMS_PROVIDER === 'memory')) {
     throw new Error('A real SMS provider adapter is required outside development/test');
+  }
+  if (isProd && (!c.TURN_URLS || !c.TURN_SECRET)) {
+    throw new Error('TURN_URLS and TURN_SECRET are required outside development/test');
   }
   if (isProd) {
     // The local KEK provider is for development only; a Vault/KMS provider is required (Phase 7).
@@ -57,5 +68,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     otpMaxPerWindow: 3,
     otpWindowSec: 10 * 60,
     invitationTtlSec: 72 * 3600,
+    turnUrls: (c.TURN_URLS ?? '').split(',').map((u) => u.trim()).filter(Boolean),
+    voiceRelayOnly: isProd,
   };
 }

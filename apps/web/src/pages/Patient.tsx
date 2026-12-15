@@ -5,6 +5,7 @@ import { useSession } from '../lib/session';
 import { consentText, decide, type ConsentState } from './Consent';
 import { PatientAppointments, PatientHome, TherapyRequestWizard } from './PatientCare';
 import { PatientMemory, PatientMessages } from './PatientClinical';
+import { VoiceRoom } from './VoiceRoom';
 
 const tabs = [
   { path: '/', label: 'خانه', icon: '⌂' },
@@ -25,6 +26,7 @@ export function PatientShell() {
           : path === '/appointments' ? <PatientAppointments />
           : path === '/memory' ? <PatientMemory />
           : path === '/messages' ? <PatientMessages />
+          : path.startsWith('/voice/') ? <VoiceRoom key={path} appointmentId={path.slice(7)} onExit={() => navigate('/appointments')} />
           : <Soon title={tabs.find((t) => t.path === path)?.label ?? ''} />}
       </main>
       <nav className="bottom-nav" aria-label="منوی اصلی">

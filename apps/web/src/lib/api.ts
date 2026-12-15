@@ -12,6 +12,24 @@ export function setAccessToken(t: string | null) {
   accessToken = t;
 }
 
+/** For the voice signaling socket, which sends the token in its first message (never in the URL). */
+export function getAccessToken() {
+  return accessToken;
+}
+
+/** Binary upload (recording chunks), with the same refresh-on-401 behaviour as request(). */
+export async function uploadBinary(path: string, data: Uint8Array, extra: Record<string, string> = {}, retry = true): Promise<void> {
+  const r = await fetch('/api/v1' + path, {
+    method: 'POST', credentials: 'same-origin', body: data as BodyInit,
+    headers: { 'content-type': 'application/octet-stream', ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}), ...extra },
+  });
+  if (r.status === 401 && retry && (await tryRefresh())) return uploadBinary(path, data, extra, false);
+  if (!r.ok) {
+    const json = await r.json().catch(() => ({}));
+    throw new ApiError(r.status, json?.error?.code ?? 'UNKNOWN', messageFor(json?.error?.code, r.status));
+  }
+}
+
 let refreshing: Promise<boolean> | null = null;
 
 /**

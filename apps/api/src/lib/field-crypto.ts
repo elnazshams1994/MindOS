@@ -92,11 +92,16 @@ export class FieldCrypto {
   }
 
   async encrypt(c: pg.PoolClient, ref: FieldRef, plaintext: string): Promise<Buffer> {
+    return this.encryptBytes(c, ref, Buffer.from(plaintext, 'utf8'));
+  }
+
+  /** Binary payloads (e.g. recording chunks) use the same envelope and AAD binding. */
+  async encryptBytes(c: pg.PoolClient, ref: FieldRef, data: Buffer): Promise<Buffer> {
     const { id, dek } = await this.activeKey(c, ref.tenantId);
     const iv = randomBytes(12);
     const cipher = createCipheriv('aes-256-gcm', dek, iv);
     cipher.setAAD(aadOf(ref));
-    const ct = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
+    const ct = Buffer.concat([cipher.update(data), cipher.final()]);
     return Buffer.concat([Buffer.from([VERSION]), uuidToBuf(id), iv, cipher.getAuthTag(), ct]);
   }
 
@@ -106,6 +111,10 @@ export class FieldCrypto {
 
   async decrypt(c: pg.PoolClient, ref: FieldRef, blob: Buffer | null): Promise<string | null> {
     if (!blob) return null;
+    return (await this.decryptBytes(c, ref, blob)).toString('utf8');
+  }
+
+  async decryptBytes(c: pg.PoolClient, ref: FieldRef, blob: Buffer): Promise<Buffer> {
     if (blob[0] !== VERSION) throw new Error('Unsupported ciphertext version');
     const keyId = bufToUuid(blob.subarray(1, 17));
     let dek: Buffer;
@@ -121,7 +130,7 @@ export class FieldCrypto {
     const d = createDecipheriv('aes-256-gcm', dek, blob.subarray(17, 29));
     d.setAAD(aadOf(ref));
     d.setAuthTag(blob.subarray(29, 45));
-    return Buffer.concat([d.update(blob.subarray(45)), d.final()]).toString('utf8');
+    return Buffer.concat([d.update(blob.subarray(45)), d.final()]);
   }
 
   /** Retire the tenant's active key; the next write creates a new one. */
