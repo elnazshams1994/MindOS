@@ -211,6 +211,12 @@ export async function clinicRoutes(app: FastifyInstance) {
         [inv.tenant_id, a.userId, inv.role],
       );
       if (!m.rows[0]) return null;
+      if (inv.role === 'therapist') {
+        await c.query(
+          `insert into therapist_profiles (tenant_id, membership_id) values ($1, $2) on conflict do nothing`,
+          [inv.tenant_id, m.rows[0].id],
+        );
+      }
       await c.query(
         `update invitations set status = 'accepted', accepted_by = $2, accepted_at = now(), updated_by = $2 where id = $1`,
         [inv.id, a.userId],

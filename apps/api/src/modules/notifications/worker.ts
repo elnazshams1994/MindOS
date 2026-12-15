@@ -1,0 +1,81 @@
+import { withTx } from '../../lib/db.ts';
+import { faDateTime } from '../../lib/time.ts';
+import type { Deps } from '../../lib/types.ts';
+import { lockAppointment, transition } from '../scheduling/core.ts';
+
+/**
+ * Background work (in-process for the MVP; moves to a queue with the AI/STT jobs in Phase 5):
+ *  - expire unpaid appointment holds
+ *  - send due SMS notifications, only with the patient's reminders consent, never with clinical content
+ */
+export async function runWorkerTick(deps: Deps): Promise<{ expired: number; sent: number; skipped: number }> {
+  let expired = 0, sent = 0, skipped = 0;
+
+  const due = await deps.pool.query<{ id: string; tenant_id: string }>(`select * from app.expire_unpaid_appointments()`);
+  for (const d of due.rows) {
+    await withTx(deps.pool, { tenantId: d.tenant_id }, async (c) => {
+      const a = await lockAppointment(c, d.id);
+      if (!a || a.status !== 'pending_confirmation' || a.payment_status !== 'pending') return;
+      await c.query(`update appointments set payment_status = 'failed' where id = $1`, [a.id]);
+      await transition(c, a, 'cancelled', { userId: null, role: 'system' }, { reason: 'payment_timeout' });
+      expired++;
+    });
+  }
+
+  const claimed = await deps.pool.query<{ id: string; tenant_id: string; user_id: string }>(`select * from app.claim_due_notifications(50)`);
+  for (const n of claimed.rows) {
+    // User context is required: consent records are only visible to RLS for their own user.
+    const msg = await withTx(deps.pool, { tenantId: n.tenant_id, userId: n.user_id }, async (c) => {
+      const r = await c.query<{ kind: string; user_id: string; phone: string; clinic: string; tz: string; status: string | null; start: Date | null; consent: string | null; version: string | null }>(
+        `select n.kind, n.user_id, u.phone_e164 as phone, t.name as clinic, t.timezone as tz, a.status, lower(a.period) as start,
+                (select decision from consent_records cr where cr.tenant_id = n.tenant_id and cr.user_id = n.user_id
+                   and cr.consent_type = 'reminders_notifications' order by created_at desc, id limit 1) as consent,
+                (select policy_version from consent_records cr where cr.tenant_id = n.tenant_id and cr.user_id = n.user_id
+                   and cr.consent_type = 'reminders_notifications' order by created_at desc, id limit 1) as version
+           from notifications n join users u on u.id = n.user_id join tenants t on t.id = n.tenant_id
+           left join appointments a on a.id = n.appointment_id
+          where n.id = $1 and n.status = 'pending'`,
+        [n.id],
+      );
+      const row = r.rows[0];
+      if (!row) return null;
+      const stale = row.kind === 'appointment_reminder' && row.status !== 'confirmed';
+      if (row.consent !== 'granted' || stale) {
+        await c.query(`update notifications set status = 'skipped' where id = $1`, [n.id]);
+        return null;
+      }
+      const when = row.start ? faDateTime(row.start, row.tz) : '';
+      const text =
+        row.kind === 'appointment_reminder' ? `MindOS\nیادآوری نوبت شما در ${row.clinic}:\n${when}`
+        : row.kind === 'appointment_confirmed' ? `MindOS\nنوبت شما در ${row.clinic} تأیید شد:\n${when}`
+        : row.kind === 'waitlist_slot_open' ? `MindOS\nدر ${row.clinic} یک نوبت خالی شد. برای رزرو وارد برنامه شوید.`
+        : null;
+      if (!text) {
+        await c.query(`update notifications set status = 'skipped' where id = $1`, [n.id]);
+        return null;
+      }
+      return { phone: row.phone, text };
+    });
+    if (!msg) { skipped++; continue; }
+    try {
+      await deps.sms.send(msg.phone, msg.text);
+      await withTx(deps.pool, { tenantId: n.tenant_id }, (c) => c.query(`update notifications set status = 'sent', sent_at = now() where id = $1`, [n.id]));
+      sent++;
+    } catch {
+      await withTx(deps.pool, { tenantId: n.tenant_id }, (c) =>
+        c.query(`update notifications set status = case when attempts >= 5 then 'failed' else 'pending' end,
+                        send_after = now() + interval '2 minutes' where id = $1`, [n.id]));
+    }
+  }
+  return { expired, sent, skipped };
+}
+
+export function startWorker(deps: Deps, intervalMs = 15_000, log: (e: unknown) => void = console.error) {
+  let running = false;
+  const timer = setInterval(async () => {
+    if (running) return;
+    running = true;
+    try { await runWorkerTick(deps); } catch (e) { log(e); } finally { running = false; }
+  }, intervalMs);
+  return () => clearInterval(timer);
+}

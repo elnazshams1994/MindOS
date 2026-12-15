@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { request, roleLabel, toPersianDigits, type Role } from '../lib/api';
 import { useSession } from '../lib/session';
+import {
+  AvailabilityEditor, CareRequests, ClinicSettingsForm, DeskBooking, ScheduleView, TherapistProfileForm, TherapistsAdmin,
+} from './StaffScheduling';
 
 interface Member { id: string; role: Role; status: string; displayName: string | null; phoneMasked: string }
 interface Invitation { id: string; role: Role; status: string; phoneMasked: string; expiresAt: string }
@@ -10,10 +13,20 @@ const statusLabel: Record<string, string> = {
   pending: 'در انتظار', accepted: 'پذیرفته‌شده', expired: 'منقضی',
 };
 
+const TABS: Record<Role, { key: string; label: string }[]> = {
+  therapist: [{ key: 'schedule', label: 'برنامه' }, { key: 'requests', label: 'درخواست‌ها' }, { key: 'hours', label: 'ساعات کاری' }, { key: 'profile', label: 'پروفایل' }],
+  reception: [{ key: 'schedule', label: 'برنامه کلینیک' }, { key: 'book', label: 'ثبت نوبت' }],
+  clinic_manager: [{ key: 'schedule', label: 'برنامه کلینیک' }, { key: 'book', label: 'ثبت نوبت' }, { key: 'therapists', label: 'درمانگران' },
+    { key: 'staff', label: 'کارکنان' }, { key: 'settings', label: 'تنظیمات' }],
+  patient: [],
+};
+
 export function StaffShell() {
   const { me, logout } = useSession();
   const role = me?.activeMembership?.role;
   const clinic = me?.memberships.find((m) => m.id === me.activeMembership?.id)?.clinicName;
+  const tabs = role ? TABS[role] : [];
+  const [tab, setTab] = useState(tabs[0]?.key ?? 'schedule');
   return (
     <div className="staff">
       <header className="topbar">
@@ -21,13 +34,22 @@ export function StaffShell() {
         <span className="muted">{clinic} · {role ? roleLabel[role] : ''}</span>
         <button className="link" onClick={logout}>خروج</button>
       </header>
+      <nav className="tabs" aria-label="بخش‌ها">
+        {tabs.map((t) => (
+          <button key={t.key} className={tab === t.key ? 'on' : ''} aria-current={tab === t.key ? 'page' : undefined} onClick={() => setTab(t.key)}>{t.label}</button>
+        ))}
+      </nav>
       <main className="content wide">
-        {role === 'clinic_manager' ? <ManagerHome /> : (
-          <div className="card soft">
-            <h2>خوش آمدید</h2>
-            <p className="muted">داشبورد {role ? roleLabel[role] : ''} (تقویم، پرونده‌ها و جلسات) در فازهای بعدی ساخته می‌شود.</p>
-          </div>
-        )}
+        <div className="grid">
+          {tab === 'schedule' && <ScheduleView desk={role !== 'therapist'} />}
+          {tab === 'requests' && <CareRequests />}
+          {tab === 'hours' && <AvailabilityEditor path="/therapist/availability" />}
+          {tab === 'profile' && <TherapistProfileForm />}
+          {tab === 'book' && <DeskBooking />}
+          {tab === 'therapists' && <TherapistsAdmin />}
+          {tab === 'settings' && <ClinicSettingsForm />}
+        </div>
+        {tab === 'staff' && <ManagerHome />}
       </main>
     </div>
   );

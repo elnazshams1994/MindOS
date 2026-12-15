@@ -8,9 +8,12 @@ const Env = z.object({
   OTP_PEPPER: z.string().min(16),
   SMS_PROVIDER: z.enum(['dev-outbox', 'memory']).default('dev-outbox'),
   WEB_ORIGIN: z.string().url().default('http://localhost:5173'),
+  /** Public origin of the API as seen by browsers and payment gateways (dev: same as web via proxy). */
+  API_ORIGIN: z.string().url().optional(),
 });
 
-export type Config = z.infer<typeof Env> & {
+export type Config = Omit<z.infer<typeof Env>, 'API_ORIGIN'> & {
+  API_ORIGIN: string;
   isProd: boolean;
   accessTokenTtlSec: number;
   refreshTokenTtlSec: number;
@@ -37,6 +40,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   return {
     ...c,
+    API_ORIGIN: c.API_ORIGIN ?? c.WEB_ORIGIN,
     isProd,
     accessTokenTtlSec: 10 * 60,
     refreshTokenTtlSec: 14 * 24 * 3600,

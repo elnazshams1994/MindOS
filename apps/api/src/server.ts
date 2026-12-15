@@ -3,16 +3,21 @@ import { loadConfig } from './lib/config.ts';
 import { createPool } from './lib/db.ts';
 import { TokenService } from './lib/jwt.ts';
 import { DevOutboxSms } from './modules/auth/sms.ts';
+import { startWorker } from './modules/notifications/worker.ts';
+import { MockGateway } from './modules/payments/gateway.ts';
 
 const config = loadConfig();
 const pool = createPool(config.DATABASE_URL);
-const app = await buildApp(
-  { config, pool, tokens: new TokenService(config.JWT_SECRET, config.accessTokenTtlSec), sms: new DevOutboxSms() },
-  { logger: true },
-);
+const deps = {
+  config, pool, tokens: new TokenService(config.JWT_SECRET, config.accessTokenTtlSec), sms: new DevOutboxSms(),
+  gateway: new MockGateway(config.API_ORIGIN),
+};
+const app = await buildApp(deps, { logger: true });
+const stopWorker = startWorker(deps, 15_000, (e) => app.log.error({ err: { type: (e as Error).name } }, 'worker tick failed'));
 await app.listen({ host: '127.0.0.1', port: config.PORT });
 
 const shutdown = async () => {
+  stopWorker();
   await app.close();
   await pool.end();
   process.exit(0);

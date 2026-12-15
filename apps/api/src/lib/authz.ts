@@ -14,6 +14,23 @@ export const PERMISSIONS = {
   'clinic.members.read': ['clinic_manager'],
   'clinic.members.manage': ['clinic_manager'],
   'clinic.invitations.manage': ['clinic_manager'],
+  'clinic.settings.read': ['therapist', 'reception', 'clinic_manager'],
+  'clinic.settings.manage': ['clinic_manager'],
+  'clinic.payments.configure': ['clinic_manager'],
+  'therapists.directory': ['patient', 'therapist', 'reception', 'clinic_manager'],
+  'therapist.profile.self': ['therapist'],
+  'therapist.availability.self': ['therapist'],
+  'therapists.manage': ['clinic_manager'],
+  'therapy_request.self': ['patient'],
+  'care.therapist': ['therapist'],
+  'care.patient': ['patient'],
+  'appointments.patient': ['patient'],
+  'appointments.therapist': ['therapist'],
+  'appointments.desk': ['reception', 'clinic_manager'],
+  'patients.directory': ['reception', 'clinic_manager'],
+  'waitlist.patient': ['patient'],
+  'payments.patient': ['patient'],
+  'notifications.self': ['patient', 'therapist', 'reception', 'clinic_manager'],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Permission = keyof typeof PERMISSIONS;

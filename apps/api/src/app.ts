@@ -11,6 +11,11 @@ import { resolveAuth } from './modules/auth/session.ts';
 import { clinicRoutes } from './modules/clinic/routes.ts';
 import { consentRoutes } from './modules/consent/routes.ts';
 import { identityRoutes } from './modules/identity/routes.ts';
+import { careRoutes } from './modules/care/routes.ts';
+import { notificationRoutes } from './modules/notifications/routes.ts';
+import { paymentRoutes } from './modules/payments/routes.ts';
+import { schedulingRoutes } from './modules/scheduling/routes.ts';
+import { therapistRoutes } from './modules/therapists/routes.ts';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -36,7 +41,7 @@ export async function buildApp(deps: Deps, opts: { logger?: boolean } = {}): Pro
 
   await app.register(helmet, { contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } } });
   await app.register(cookie);
-  await app.register(rateLimit, { max: 300, timeWindow: '1 minute' });
+  await app.register(rateLimit, { max: deps.globalRateLimitMax ?? 300, timeWindow: '1 minute' });
 
   app.addHook('onSend', async (req, reply) => {
     reply.header('x-correlation-id', req.id);
@@ -68,6 +73,11 @@ export async function buildApp(deps: Deps, opts: { logger?: boolean } = {}): Pro
       await api.register(identityRoutes);
       await api.register(consentRoutes);
       await api.register(clinicRoutes);
+      await api.register(therapistRoutes);
+      await api.register(careRoutes);
+      await api.register(schedulingRoutes);
+      await api.register(paymentRoutes);
+      await api.register(notificationRoutes);
     },
     { prefix: '/api/v1' },
   );

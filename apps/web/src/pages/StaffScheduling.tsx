@@ -1,0 +1,336 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { SlotPicker } from '../components/SlotPicker';
+import { request } from '../lib/api';
+import {
+  apptStatusLabel, dayKey, fmtDay, fmtTime, fmtToman, modeLabel, paymentLabel, supportAreaLabel, weekdayLabel, weekdayOrder,
+  type Appointment, type Slot, type Therapist,
+} from '../lib/format';
+
+const DAY = 86_400_000;
+
+/** Week schedule. Therapist: own appointments. Desk (reception/manager): whole clinic. L2 data only. */
+export function ScheduleView({ desk }: { desk: boolean }) {
+  const [weekStart, setWeekStart] = useState(() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); });
+  const [items, setItems] = useState<Appointment[]>([]);
+  const [error, setError] = useState('');
+
+  const load = useCallback(async () => {
+    const from = new Date(weekStart).toISOString(), to = new Date(weekStart + 7 * DAY).toISOString();
+    setItems(await request<Appointment[]>('GET', `/schedule?from=${from}&to=${to}`));
+  }, [weekStart]);
+  useEffect(() => { load().catch((e) => setError(e.message)); }, [load]);
+
+  async function act(id: string, path: string) {
+    setError('');
+    try { await request('POST', `/appointments/${id}/${path}`, path === 'cancel' ? { reason: 'clinic' } : undefined); await load(); }
+    catch (e) { setError((e as Error).message); }
+  }
+
+  const byDay = new Map<string, Appointment[]>();
+  for (const a of items) byDay.set(dayKey(a.start), [...(byDay.get(dayKey(a.start)) ?? []), a]);
+  const now = Date.now();
+
+  return (
+    <section className="card span2">
+      <div className="row between">
+        <h3>برنامه هفته</h3>
+        <div className="row">
+          <button className="link" onClick={() => setWeekStart(weekStart - 7 * DAY)}>هفته قبل</button>
+          <button className="link" onClick={() => setWeekStart(weekStart + 7 * DAY)}>هفته بعد</button>
+        </div>
+      </div>
+      {error && <p className="error" role="alert">{error}</p>}
+      {items.length === 0 && <p className="muted">در این هفته نوبتی ثبت نشده است.</p>}
+      {[...byDay.entries()].map(([k, list]) => (
+        <div key={k}>
+          <h4>{fmtDay(list[0]!.start)}</h4>
+          <table>
+            <tbody>
+              {list.map((a) => {
+                const started = new Date(a.start).getTime() <= now;
+                return (
+                  <tr key={a.id} className={a.status === 'cancelled' ? 'muted' : ''}>
+                    <td>{fmtTime(a.start)}</td>
+                    <td>{[a.patientFirstName, a.patientLastName].filter(Boolean).join(' ') || 'مراجع'}</td>
+                    {desk && <td>{a.therapistName}</td>}
+                    <td>{modeLabel[a.mode]}{a.type === 'initial_consultation' ? ' · جلسه اول' : ''}</td>
+                    <td><span className="badge">{apptStatusLabel[a.status]}</span> {paymentLabel[a.paymentStatus] && <span className="small muted">{paymentLabel[a.paymentStatus]}</span>}</td>
+                    <td className="actions">
+                      {desk && a.status === 'confirmed' && <button className="link" onClick={() => act(a.id, 'check-in')}>پذیرش</button>}
+                      {['confirmed', 'checked_in', 'in_progress'].includes(a.status) && started && <button className="link" onClick={() => act(a.id, 'complete')}>برگزار شد</button>}
+                      {a.status === 'confirmed' && started && <button className="link" onClick={() => act(a.id, 'no-show')}>عدم حضور</button>}
+                      {['pending_confirmation', 'confirmed'].includes(a.status) && !started &&
+                        <button className="link" onClick={() => confirm('نوبت لغو شود؟') && act(a.id, 'cancel')}>لغو</button>}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+interface CareRow { id: string; status: string; patientFirstName: string | null; patientLastName: string | null; supportAreas: string[] | null; preferredMode: string | null }
+
+export function CareRequests() {
+  const [rows, setRows] = useState<CareRow[]>([]);
+  const [error, setError] = useState('');
+  const load = useCallback(() => request<CareRow[]>('GET', '/care-relationships').then(setRows), []);
+  useEffect(() => { load().catch((e) => setError(e.message)); }, [load]);
+  async function act(id: string, a: 'accept' | 'decline') {
+    setError('');
+    try { await request('POST', `/care-relationships/${id}/${a}`); await load(); } catch (e) { setError((e as Error).message); }
+  }
+  const pending = rows.filter((r) => r.status === 'pending');
+  return (
+    <section className="card">
+      <h3>درخواست‌های درمان</h3>
+      {pending.length === 0 && <p className="muted">درخواست جدیدی ندارید.</p>}
+      {pending.map((r) => (
+        <div key={r.id} className="card soft">
+          <p><strong>{[r.patientFirstName, r.patientLastName].filter(Boolean).join(' ') || 'مراجع جدید'}</strong></p>
+          <p className="small">{(r.supportAreas ?? []).map((a) => supportAreaLabel[a]).join('، ')}{r.preferredMode ? ` · ${r.preferredMode === 'any' ? 'حضوری یا آنلاین' : modeLabel[r.preferredMode]}` : ''}</p>
+          <div className="row">
+            <button className="primary" onClick={() => act(r.id, 'accept')}>پذیرش</button>
+            <button className="link" onClick={() => act(r.id, 'decline')}>رد</button>
+          </div>
+        </div>
+      ))}
+      <p className="muted small">مراجعان فعال: {rows.filter((r) => r.status === 'active').length}</p>
+      {error && <p className="error" role="alert">{error}</p>}
+    </section>
+  );
+}
+
+interface Rule { weekday: number; start: string; end: string; mode: string }
+
+export function AvailabilityEditor({ path }: { path: string }) {
+  const [rules, setRules] = useState<Rule[]>([]);
+  const [msg, setMsg] = useState('');
+  const [error, setError] = useState('');
+  useEffect(() => { request<{ rules: Rule[] }>('GET', path).then((r) => setRules(r.rules)).catch((e) => setError(e.message)); }, [path]);
+
+  const update = (i: number, patch: Partial<Rule>) => setRules(rules.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  async function save() {
+    setMsg(''); setError('');
+    try { await request('PUT', path, { rules }); setMsg('ساعات کاری ذخیره شد.'); } catch (e) { setError((e as Error).message); }
+  }
+  return (
+    <section className="card span2">
+      <h3>ساعات کاری هفتگی</h3>
+      {rules.length === 0 && <p className="muted">هنوز ساعتی ثبت نشده؛ تا وقتی ساعت کاری ندارید، برای مراجعان نوبتی نمایش داده نمی‌شود.</p>}
+      {rules.map((r, i) => (
+        <div key={i} className="row rule">
+          <select value={r.weekday} onChange={(e) => update(i, { weekday: Number(e.target.value) })} aria-label="روز">
+            {weekdayOrder.map((d) => <option key={d} value={d}>{weekdayLabel[d]}</option>)}
+          </select>
+          <input type="time" value={r.start} onChange={(e) => update(i, { start: e.target.value })} aria-label="از" />
+          <input type="time" value={r.end} onChange={(e) => update(i, { end: e.target.value })} aria-label="تا" />
+          <select value={r.mode} onChange={(e) => update(i, { mode: e.target.value })} aria-label="نوع">
+            <option value="in_person">حضوری</option><option value="online">آنلاین</option>
+          </select>
+          <button className="link" onClick={() => setRules(rules.filter((_, j) => j !== i))}>حذف</button>
+        </div>
+      ))}
+      <div className="row">
+        <button className="secondary" onClick={() => setRules([...rules, { weekday: 6, start: '09:00', end: '13:00', mode: 'in_person' }])}>افزودن بازه</button>
+        <button className="primary" onClick={save}>ذخیره</button>
+      </div>
+      {msg && <p className="ok">{msg}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
+    </section>
+  );
+}
+
+export function TherapistProfileForm() {
+  const [f, setF] = useState<{ displayName: string; title: string; bio: string; supportAreas: string[]; sessionModes: string[] } | null>(null);
+  const [msg, setMsg] = useState('');
+  const [error, setError] = useState('');
+  useEffect(() => {
+    request<Therapist>('GET', '/therapist/profile').then((p) => setF({
+      displayName: p.displayName ?? '', title: p.title ?? '', bio: p.bio ?? '', supportAreas: p.supportAreas, sessionModes: p.sessionModes,
+    })).catch((e) => setError(e.message));
+  }, []);
+  if (!f) return null;
+  const toggle = (key: 'supportAreas' | 'sessionModes', v: string) =>
+    setF({ ...f, [key]: f[key].includes(v) ? f[key].filter((x) => x !== v) : [...f[key], v] });
+  async function save(e: FormEvent) {
+    e.preventDefault(); setMsg(''); setError('');
+    try {
+      await request('PUT', '/therapist/profile', { ...f!, title: f!.title || null, bio: f!.bio || null });
+      setMsg('پروفایل ذخیره شد. نمایش شما به مراجعان را مدیر کلینیک فعال می‌کند.');
+    } catch (err) { setError((err as Error).message); }
+  }
+  return (
+    <form className="card span2" onSubmit={save}>
+      <h3>پروفایل عمومی</h3>
+      <label htmlFor="dn">نام نمایشی</label>
+      <input id="dn" value={f.displayName} onChange={(e) => setF({ ...f, displayName: e.target.value })} required minLength={2} />
+      <label htmlFor="tt">عنوان</label>
+      <input id="tt" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="مثلاً روان‌شناس بالینی" />
+      <label htmlFor="bio">معرفی کوتاه</label>
+      <textarea id="bio" rows={4} value={f.bio} onChange={(e) => setF({ ...f, bio: e.target.value })} maxLength={1500} />
+      <p>زمینه‌های کاری</p>
+      <div className="chips wrap">
+        {Object.entries(supportAreaLabel).map(([k, v]) => (
+          <button type="button" key={k} className={'chip' + (f.supportAreas.includes(k) ? ' on' : '')} onClick={() => toggle('supportAreas', k)}>{v}</button>
+        ))}
+      </div>
+      <p>نوع جلسه</p>
+      <div className="chips">
+        {Object.entries(modeLabel).map(([k, v]) => (
+          <button type="button" key={k} className={'chip' + (f.sessionModes.includes(k) ? ' on' : '')} onClick={() => toggle('sessionModes', k)}>{v}</button>
+        ))}
+      </div>
+      <button className="primary" disabled={f.sessionModes.length === 0}>ذخیره</button>
+      {msg && <p className="ok">{msg}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
+    </form>
+  );
+}
+
+interface PatientHit { membershipId: string; firstName: string | null; lastName: string | null; phone: string; therapists: { membershipId: string; name: string | null }[] }
+
+/** Reception books a follow-up for a patient who already has an active care relationship. */
+export function DeskBooking() {
+  const [q, setQ] = useState('');
+  const [hits, setHits] = useState<PatientHit[]>([]);
+  const [patient, setPatient] = useState<PatientHit | null>(null);
+  const [therapist, setTherapist] = useState<string | null>(null);
+  const [msg, setMsg] = useState('');
+  const [error, setError] = useState('');
+
+  async function search(e: FormEvent) {
+    e.preventDefault(); setError(''); setPatient(null);
+    try { setHits(await request<PatientHit[]>('GET', `/desk/patients?q=${encodeURIComponent(q)}`)); } catch (err) { setError((err as Error).message); }
+  }
+  async function book(s: Slot) {
+    setError(''); setMsg('');
+    try {
+      await request('POST', '/desk/appointments', { patientMembershipId: patient!.membershipId, therapistMembershipId: therapist, start: s.start, mode: s.mode }, { idempotent: true });
+      setMsg('نوبت ثبت شد.'); setTherapist(null);
+    } catch (err) { setError((err as Error).message); }
+  }
+
+  return (
+    <section className="card span2">
+      <h3>ثبت نوبت برای مراجع</h3>
+      <form onSubmit={search} className="row">
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="نام یا شماره موبایل" minLength={2} required />
+        <button className="secondary">جست‌وجو</button>
+      </form>
+      {!patient && hits.map((h) => (
+        <button key={h.membershipId} className="list-button" onClick={() => { setPatient(h); setTherapist(h.therapists[0]?.membershipId ?? null); }}>
+          <span>{[h.firstName, h.lastName].filter(Boolean).join(' ') || 'بدون نام'}</span><span dir="ltr" className="small">{h.phone}</span>
+        </button>
+      ))}
+      {patient && (
+        <>
+          <p><strong>{[patient.firstName, patient.lastName].filter(Boolean).join(' ')}</strong> <button className="link" onClick={() => setPatient(null)}>تغییر</button></p>
+          {patient.therapists.length === 0 ? (
+            <p className="muted">این مراجع هنوز رابطه درمانی فعالی ندارد؛ جلسه اول را خودش از طریق برنامه درخواست می‌دهد.</p>
+          ) : (
+            <>
+              <select value={therapist ?? ''} onChange={(e) => setTherapist(e.target.value)} aria-label="درمانگر">
+                {patient.therapists.map((t) => <option key={t.membershipId} value={t.membershipId}>{t.name}</option>)}
+              </select>
+              {therapist && <SlotPicker therapistId={therapist} modes={['in_person', 'online']} onPick={book} />}
+            </>
+          )}
+        </>
+      )}
+      {msg && <p className="ok">{msg}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
+    </section>
+  );
+}
+
+export function TherapistsAdmin() {
+  const [list, setList] = useState<Therapist[]>([]);
+  const [error, setError] = useState('');
+  const load = useCallback(() => request<Therapist[]>('GET', '/therapists').then(setList), []);
+  useEffect(() => { load().catch((e) => setError(e.message)); }, [load]);
+  async function save(t: Therapist, patch: Partial<Therapist>) {
+    setError('');
+    const n = { ...t, ...patch };
+    try {
+      await request('PUT', `/clinic/therapists/${t.membershipId}`, {
+        isVisible: n.isVisible, acceptingNewPatients: n.acceptingNewPatients, sessionFeeRials: n.sessionFeeRials, sessionMinutes: n.sessionMinutes,
+      });
+      await load();
+    } catch (e) { setError((e as Error).message); }
+  }
+  return (
+    <section className="card span2">
+      <h3>درمانگران</h3>
+      <table>
+        <thead><tr><th>نام</th><th>نمایش به مراجع</th><th>پذیرش مراجع جدید</th><th>مدت جلسه (دقیقه)</th><th>هزینه (تومان)</th></tr></thead>
+        <tbody>
+          {list.map((t) => (
+            <tr key={t.membershipId}>
+              <td>{t.displayName ?? '—'}</td>
+              <td><input type="checkbox" checked={!!t.isVisible} onChange={(e) => save(t, { isVisible: e.target.checked })} /></td>
+              <td><input type="checkbox" checked={!!t.acceptingNewPatients} onChange={(e) => save(t, { acceptingNewPatients: e.target.checked })} /></td>
+              <td><input type="number" min={20} max={180} defaultValue={t.sessionMinutes} onBlur={(e) => save(t, { sessionMinutes: Number(e.target.value) })} /></td>
+              <td><input type="number" min={0} step={10000} defaultValue={t.sessionFeeRials / 10} onBlur={(e) => save(t, { sessionFeeRials: Number(e.target.value) * 10 })} />
+                <span className="small muted"> {fmtToman(t.sessionFeeRials)}</span></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {error && <p className="error" role="alert">{error}</p>}
+    </section>
+  );
+}
+
+interface Settings {
+  cancellationWindowHours: number; minBookingLeadMinutes: number; bookingHorizonDays: number; bufferMinutes: number;
+  paymentMode: 'none' | 'before_confirmation'; paymentHoldMinutes: number; paymentsEnabled: boolean;
+}
+
+export function ClinicSettingsForm() {
+  const [s, setS] = useState<Settings | null>(null);
+  const [msg, setMsg] = useState('');
+  const [error, setError] = useState('');
+  useEffect(() => { request<Settings>('GET', '/clinic/settings').then(setS).catch((e) => setError(e.message)); }, []);
+  if (!s) return null;
+  const num = (k: keyof Settings) => (e: React.ChangeEvent<HTMLInputElement>) => setS({ ...s, [k]: Number(e.target.value) });
+  async function save(e: FormEvent) {
+    e.preventDefault(); setMsg(''); setError('');
+    try {
+      const { paymentsEnabled, ...body } = s!;
+      await request('PUT', '/clinic/settings', body);
+      await request('PUT', '/clinic/payment-config', { provider: 'mock', isEnabled: paymentsEnabled });
+      setMsg('تنظیمات ذخیره شد.');
+    } catch (err) { setError((err as Error).message); }
+  }
+  return (
+    <form className="card span2" onSubmit={save}>
+      <h3>تنظیمات نوبت‌دهی و پرداخت</h3>
+      <div className="grid">
+        <div><label>مهلت لغو بدون جریمه (ساعت)</label><input type="number" value={s.cancellationWindowHours} onChange={num('cancellationWindowHours')} /></div>
+        <div><label>حداقل فاصله رزرو تا جلسه (دقیقه)</label><input type="number" value={s.minBookingLeadMinutes} onChange={num('minBookingLeadMinutes')} /></div>
+        <div><label>بازه رزرو (روز آینده)</label><input type="number" value={s.bookingHorizonDays} onChange={num('bookingHorizonDays')} /></div>
+        <div><label>فاصله بین جلسات (دقیقه)</label><input type="number" value={s.bufferMinutes} onChange={num('bufferMinutes')} /></div>
+        <div>
+          <label>پرداخت آنلاین</label>
+          <select value={s.paymentMode} onChange={(e) => setS({ ...s, paymentMode: e.target.value as Settings['paymentMode'] })}>
+            <option value="none">بدون پرداخت آنلاین (پرداخت در کلینیک)</option>
+            <option value="before_confirmation">پرداخت پیش از قطعی‌شدن نوبت</option>
+          </select>
+        </div>
+        <div><label>مهلت پرداخت (دقیقه)</label><input type="number" value={s.paymentHoldMinutes} onChange={num('paymentHoldMinutes')} /></div>
+      </div>
+      <label className="consent">
+        <input type="checkbox" checked={s.paymentsEnabled} onChange={(e) => setS({ ...s, paymentsEnabled: e.target.checked })} />
+        <span>اتصال به درگاه فعال باشد <span className="small muted">(فعلاً درگاه آزمایشی؛ درگاه واقعی کلینیک هنوز تعیین نشده)</span></span>
+      </label>
+      <button className="primary">ذخیره</button>
+      {msg && <p className="ok">{msg}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
+    </form>
+  );
+}

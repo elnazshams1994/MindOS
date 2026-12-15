@@ -2,6 +2,7 @@ import type pg from 'pg';
 import type { Config } from './config.ts';
 import type { TokenService } from './jwt.ts';
 import type { SmsSender } from '../modules/auth/sms.ts';
+import type { PaymentGateway } from '../modules/payments/gateway.ts';
 
 export type Role = 'patient' | 'therapist' | 'reception' | 'clinic_manager';
 
@@ -24,8 +25,11 @@ export interface Deps {
   pool: pg.Pool;
   tokens: TokenService;
   sms: SmsSender;
+  gateway: PaymentGateway;
   /** Per-IP limit for /auth/* endpoints per minute. */
   authRateLimitMax?: number;
+  /** Per-IP limit for all endpoints per minute. */
+  globalRateLimitMax?: number;
 }
 
 declare module 'fastify' {

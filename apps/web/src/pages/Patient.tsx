@@ -3,6 +3,7 @@ import { request } from '../lib/api';
 import { navigate, usePath } from '../lib/router';
 import { useSession } from '../lib/session';
 import { consentText, decide, type ConsentState } from './Consent';
+import { PatientAppointments, PatientHome, TherapyRequestWizard } from './PatientCare';
 
 const tabs = [
   { path: '/', label: 'خانه', icon: '⌂' },
@@ -17,7 +18,11 @@ export function PatientShell() {
   return (
     <div className="shell">
       <main className="content">
-        {path === '/profile' ? <Profile /> : path === '/' ? <Home /> : <Soon title={tabs.find((t) => t.path === path)?.label ?? ''} />}
+        {path === '/profile' ? <Profile />
+          : path === '/' ? <PatientHome />
+          : path === '/request' ? <TherapyRequestWizard />
+          : path === '/appointments' ? <PatientAppointments />
+          : <Soon title={tabs.find((t) => t.path === path)?.label ?? ''} />}
       </main>
       <nav className="bottom-nav" aria-label="منوی اصلی">
         {tabs.map((t) => (
@@ -27,25 +32,6 @@ export function PatientShell() {
         ))}
       </nav>
     </div>
-  );
-}
-
-function Home() {
-  const [name, setName] = useState<string | null>(null);
-  useEffect(() => {
-    request<{ firstName: string | null }>('GET', '/patient/profile').then((p) => setName(p.firstName)).catch(() => {});
-  }, []);
-  return (
-    <section>
-      <h2>{name ? `${name} عزیز، خوش آمدید` : 'خوش آمدید'}</h2>
-      <div className="card soft">
-        <p>شما هنوز نوبتی ندارید.</p>
-        <p className="muted small">رزرو نوبت و انتخاب درمانگر در نسخه بعدی فعال می‌شود.</p>
-      </div>
-      <div className="card soft">
-        <p className="small">اگر در شرایط اضطراری هستید، همین حالا با <strong>اورژانس اجتماعی ۱۲۳</strong> یا <strong>اورژانس ۱۱۵</strong> تماس بگیرید.</p>
-      </div>
-    </section>
   );
 }
 

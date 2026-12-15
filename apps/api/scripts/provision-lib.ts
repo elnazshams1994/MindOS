@@ -18,6 +18,7 @@ export async function provisionClinic(
       [input.slug, input.name, input.status ?? 'active'],
     );
     const tenantId = t.rows[0]!.id;
+    await c.query(`insert into clinic_settings (tenant_id) values ($1) on conflict do nothing`, [tenantId]);
     await c.query(`insert into users (phone_e164) values ($1) on conflict (phone_e164) do nothing`, [input.managerPhoneE164]);
     const u = await c.query<{ id: string }>(`select id from users where phone_e164 = $1`, [input.managerPhoneE164]);
     const managerUserId = u.rows[0]!.id;

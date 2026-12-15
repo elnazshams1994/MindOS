@@ -1,0 +1,38 @@
+const TZ = 'Asia/Tehran';
+
+export const fmtDay = (iso: string) =>
+  new Intl.DateTimeFormat('fa-IR-u-ca-persian', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(iso));
+export const fmtTime = (iso: string) =>
+  new Intl.DateTimeFormat('fa-IR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
+export const fmtDateTime = (iso: string) => `${fmtDay(iso)} · ساعت ${fmtTime(iso)}`;
+export const dayKey = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(iso));
+/** Prices are stored in rials and shown in tomans. */
+export const fmtToman = (rials: number) => rials === 0 ? 'رایگان' : `${new Intl.NumberFormat('fa-IR').format(Math.round(rials / 10))} تومان`;
+
+export const modeLabel: Record<string, string> = { in_person: 'حضوری', online: 'آنلاین' };
+export const apptStatusLabel: Record<string, string> = {
+  pending_confirmation: 'در انتظار تأیید', confirmed: 'تأییدشده', checked_in: 'پذیرش‌شده', in_progress: 'در حال برگزاری',
+  completed: 'برگزارشده', cancelled: 'لغوشده', no_show: 'عدم حضور',
+};
+export const paymentLabel: Record<string, string> = {
+  not_required: '', pending: 'در انتظار پرداخت', paid: 'پرداخت‌شده', failed: 'پرداخت ناموفق', refunded: 'بازگشت وجه',
+};
+export const supportAreaLabel: Record<string, string> = {
+  anxiety: 'اضطراب و نگرانی', depression: 'غم و بی‌انگیزگی', relationship: 'رابطه و زوج', family: 'خانواده',
+  child_adolescent: 'کودک و نوجوان', stress: 'استرس و فشار کاری', grief: 'سوگ و فقدان', self_esteem: 'عزت‌نفس',
+  addiction: 'اعتیاد و وابستگی', trauma: 'تجربه‌های آسیب‌زا', other: 'موضوعی دیگر',
+};
+export const weekdayLabel = ['یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه'];
+/** Persian week starts on Saturday (6). */
+export const weekdayOrder = [6, 0, 1, 2, 3, 4, 5];
+
+export interface Appointment {
+  id: string; start: string; end: string; status: string; type: string; mode: string; paymentStatus: string;
+  feeRials: number; paymentDueAt: string | null; lateCancellation: boolean; therapistMembershipId: string; therapistName: string | null;
+  patientMembershipId?: string; patientFirstName?: string | null; patientLastName?: string | null;
+}
+export interface Slot { start: string; end: string; mode: string }
+export interface Therapist {
+  membershipId: string; displayName: string | null; title: string | null; bio: string | null; supportAreas: string[];
+  sessionModes: string[]; sessionFeeRials: number; sessionMinutes: number; isVisible?: boolean; acceptingNewPatients?: boolean;
+}
