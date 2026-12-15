@@ -31,6 +31,10 @@ export const PERMISSIONS = {
   'waitlist.patient': ['patient'],
   'payments.patient': ['patient'],
   'notifications.self': ['patient', 'therapist', 'reception', 'clinic_manager'],
+  // Clinical (L3): additionally limited to the parties of an active care relationship (API + RLS).
+  'clinical.therapist': ['therapist'],
+  'clinical.patient': ['patient'],
+  'private_notes.self': ['patient'],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Permission = keyof typeof PERMISSIONS;

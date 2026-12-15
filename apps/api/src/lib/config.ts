@@ -10,6 +10,8 @@ const Env = z.object({
   WEB_ORIGIN: z.string().url().default('http://localhost:5173'),
   /** Public origin of the API as seen by browsers and payment gateways (dev: same as web via proxy). */
   API_ORIGIN: z.string().url().optional(),
+  /** Key-encryption key for field encryption (32 bytes, base64). Dev/test only — production uses Vault/KMS. */
+  MINDOS_KEK: z.string().min(40),
 });
 
 export type Config = Omit<z.infer<typeof Env>, 'API_ORIGIN'> & {
@@ -37,6 +39,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const isProd = c.NODE_ENV === 'production' || c.NODE_ENV === 'staging';
   if (isProd && (c.SMS_PROVIDER === 'dev-outbox' || c.SMS_PROVIDER === 'memory')) {
     throw new Error('A real SMS provider adapter is required outside development/test');
+  }
+  if (isProd) {
+    // The local KEK provider is for development only; a Vault/KMS provider is required (Phase 7).
+    throw new Error('Field encryption requires a Vault/KMS key provider outside development/test');
   }
   return {
     ...c,

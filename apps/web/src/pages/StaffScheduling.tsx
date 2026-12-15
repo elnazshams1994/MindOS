@@ -57,7 +57,8 @@ export function ScheduleView({ desk }: { desk: boolean }) {
                     <td><span className="badge">{apptStatusLabel[a.status]}</span> {paymentLabel[a.paymentStatus] && <span className="small muted">{paymentLabel[a.paymentStatus]}</span>}</td>
                     <td className="actions">
                       {desk && a.status === 'confirmed' && <button className="link" onClick={() => act(a.id, 'check-in')}>پذیرش</button>}
-                      {['confirmed', 'checked_in', 'in_progress'].includes(a.status) && started && <button className="link" onClick={() => act(a.id, 'complete')}>برگزار شد</button>}
+                      {['confirmed', 'checked_in'].includes(a.status) && started && <button className="link" onClick={() => act(a.id, 'start')}>شروع جلسه</button>}
+                      {['checked_in', 'in_progress'].includes(a.status) && <button className="link" onClick={() => act(a.id, 'complete')}>برگزار شد</button>}
                       {a.status === 'confirmed' && started && <button className="link" onClick={() => act(a.id, 'no-show')}>عدم حضور</button>}
                       {['pending_confirmation', 'confirmed'].includes(a.status) && !started &&
                         <button className="link" onClick={() => confirm('نوبت لغو شود؟') && act(a.id, 'cancel')}>لغو</button>}

@@ -40,7 +40,10 @@ export async function runWorkerTick(deps: Deps): Promise<{ expired: number; sent
       const row = r.rows[0];
       if (!row) return null;
       const stale = row.kind === 'appointment_reminder' && row.status !== 'confirmed';
-      if (row.consent !== 'granted' || stale) {
+      // A crisis alert to the therapist is a safety duty, not a reminder: it does not depend on the
+      // reminders consent and contains no clinical content or patient name.
+      const crisis = row.kind === 'crisis_alert';
+      if ((!crisis && row.consent !== 'granted') || stale) {
         await c.query(`update notifications set status = 'skipped' where id = $1`, [n.id]);
         return null;
       }
@@ -48,6 +51,7 @@ export async function runWorkerTick(deps: Deps): Promise<{ expired: number; sent
       const text =
         row.kind === 'appointment_reminder' ? `MindOS\nیادآوری نوبت شما در ${row.clinic}:\n${when}`
         : row.kind === 'appointment_confirmed' ? `MindOS\nنوبت شما در ${row.clinic} تأیید شد:\n${when}`
+        : crisis ? `MindOS\nیک پیام فوری از یکی از مراجعان شما در ${row.clinic} رسیده است. لطفاً هرچه زودتر برنامه را بررسی کنید.`
         : row.kind === 'waitlist_slot_open' ? `MindOS\nدر ${row.clinic} یک نوبت خالی شد. برای رزرو وارد برنامه شوید.`
         : null;
       if (!text) {

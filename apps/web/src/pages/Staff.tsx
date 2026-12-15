@@ -4,6 +4,7 @@ import { useSession } from '../lib/session';
 import {
   AvailabilityEditor, CareRequests, ClinicSettingsForm, DeskBooking, ScheduleView, TherapistProfileForm, TherapistsAdmin,
 } from './StaffScheduling';
+import { CaseList, CaseView, TherapistDashboard } from './TherapistClinical';
 
 interface Member { id: string; role: Role; status: string; displayName: string | null; phoneMasked: string }
 interface Invitation { id: string; role: Role; status: string; phoneMasked: string; expiresAt: string }
@@ -14,7 +15,7 @@ const statusLabel: Record<string, string> = {
 };
 
 const TABS: Record<Role, { key: string; label: string }[]> = {
-  therapist: [{ key: 'schedule', label: 'برنامه' }, { key: 'requests', label: 'درخواست‌ها' }, { key: 'hours', label: 'ساعات کاری' }, { key: 'profile', label: 'پروفایل' }],
+  therapist: [{ key: 'dashboard', label: 'داشبورد' }, { key: 'cases', label: 'مراجعان' }, { key: 'schedule', label: 'برنامه' }, { key: 'requests', label: 'درخواست‌ها' }, { key: 'hours', label: 'ساعات کاری' }, { key: 'profile', label: 'پروفایل' }],
   reception: [{ key: 'schedule', label: 'برنامه کلینیک' }, { key: 'book', label: 'ثبت نوبت' }],
   clinic_manager: [{ key: 'schedule', label: 'برنامه کلینیک' }, { key: 'book', label: 'ثبت نوبت' }, { key: 'therapists', label: 'درمانگران' },
     { key: 'staff', label: 'کارکنان' }, { key: 'settings', label: 'تنظیمات' }],
@@ -27,6 +28,8 @@ export function StaffShell() {
   const clinic = me?.memberships.find((m) => m.id === me.activeMembership?.id)?.clinicName;
   const tabs = role ? TABS[role] : [];
   const [tab, setTab] = useState(tabs[0]?.key ?? 'schedule');
+  const [caseId, setCaseId] = useState<string | null>(null);
+  const openCase = (id: string) => { setCaseId(id); setTab('cases'); };
   return (
     <div className="staff">
       <header className="topbar">
@@ -36,11 +39,13 @@ export function StaffShell() {
       </header>
       <nav className="tabs" aria-label="بخش‌ها">
         {tabs.map((t) => (
-          <button key={t.key} className={tab === t.key ? 'on' : ''} aria-current={tab === t.key ? 'page' : undefined} onClick={() => setTab(t.key)}>{t.label}</button>
+          <button key={t.key} className={tab === t.key ? 'on' : ''} aria-current={tab === t.key ? 'page' : undefined} onClick={() => { setTab(t.key); setCaseId(null); }}>{t.label}</button>
         ))}
       </nav>
       <main className="content wide">
         <div className="grid">
+          {tab === 'dashboard' && <TherapistDashboard openCase={openCase} />}
+          {tab === 'cases' && (caseId ? <CaseView caseId={caseId} back={() => setCaseId(null)} /> : <CaseList openCase={openCase} />)}
           {tab === 'schedule' && <ScheduleView desk={role !== 'therapist'} />}
           {tab === 'requests' && <CareRequests />}
           {tab === 'hours' && <AvailabilityEditor path="/therapist/availability" />}

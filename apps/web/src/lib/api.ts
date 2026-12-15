@@ -12,7 +12,22 @@ export function setAccessToken(t: string | null) {
   accessToken = t;
 }
 
-export async function tryRefresh(): Promise<boolean> {
+let refreshing: Promise<boolean> | null = null;
+
+/**
+ * Refresh tokens rotate and a reused one revokes the whole session (theft detection), so two refreshes
+ * must never run at once: one in flight per tab, and a Web Lock serialises tabs sharing the cookie.
+ */
+export function tryRefresh(): Promise<boolean> {
+  if (!refreshing) {
+    const run = () => doRefresh();
+    const p = typeof navigator !== 'undefined' && navigator.locks ? navigator.locks.request('mindos-refresh', run) : run();
+    refreshing = p.finally(() => { refreshing = null; });
+  }
+  return refreshing;
+}
+
+async function doRefresh(): Promise<boolean> {
   const r = await fetch('/api/v1/auth/refresh', { method: 'POST', headers: { 'x-mindos-csrf': '1' }, credentials: 'same-origin' });
   if (!r.ok) {
     accessToken = null;
@@ -27,7 +42,7 @@ function newKey() {
 }
 
 export async function request<T>(
-  method: 'GET' | 'POST' | 'PUT',
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   path: string,
   body?: unknown,
   opts: { idempotent?: boolean; retry?: boolean } = {},

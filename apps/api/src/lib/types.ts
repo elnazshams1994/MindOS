@@ -3,6 +3,7 @@ import type { Config } from './config.ts';
 import type { TokenService } from './jwt.ts';
 import type { SmsSender } from '../modules/auth/sms.ts';
 import type { PaymentGateway } from '../modules/payments/gateway.ts';
+import type { FieldCrypto } from './field-crypto.ts';
 
 export type Role = 'patient' | 'therapist' | 'reception' | 'clinic_manager';
 
@@ -26,6 +27,7 @@ export interface Deps {
   tokens: TokenService;
   sms: SmsSender;
   gateway: PaymentGateway;
+  fieldCrypto: FieldCrypto;
   /** Per-IP limit for /auth/* endpoints per minute. */
   authRateLimitMax?: number;
   /** Per-IP limit for all endpoints per minute. */

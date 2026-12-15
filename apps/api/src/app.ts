@@ -12,6 +12,7 @@ import { clinicRoutes } from './modules/clinic/routes.ts';
 import { consentRoutes } from './modules/consent/routes.ts';
 import { identityRoutes } from './modules/identity/routes.ts';
 import { careRoutes } from './modules/care/routes.ts';
+import { clinicalRoutes } from './modules/clinical/routes.ts';
 import { notificationRoutes } from './modules/notifications/routes.ts';
 import { paymentRoutes } from './modules/payments/routes.ts';
 import { schedulingRoutes } from './modules/scheduling/routes.ts';
@@ -78,6 +79,7 @@ export async function buildApp(deps: Deps, opts: { logger?: boolean } = {}): Pro
       await api.register(schedulingRoutes);
       await api.register(paymentRoutes);
       await api.register(notificationRoutes);
+      await api.register(clinicalRoutes);
     },
     { prefix: '/api/v1' },
   );

@@ -99,3 +99,31 @@ td.actions { white-space: nowrap; }
 .rule select, .rule input { min-height: 40px; }
 td input[type="number"] { width: 110px; min-height: 40px; }
 h4 { margin: 16px 0 4px; font-weight: 600; color: var(--muted); }
+
+/* Phase 3 */
+.pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.list-button:disabled { opacity: .6; cursor: default; }
+.chart { margin: 8px 0; }
+.chart-plot { position: relative; }
+.chart-plot svg { width: 100%; height: auto; display: block; touch-action: none; }
+.chart-tip { position: absolute; top: 0; transform: translateX(-50%); background: var(--surface); border: 1px solid var(--line);
+  border-radius: 10px; padding: 6px 10px; font-size: 12px; display: flex; flex-direction: column; gap: 2px; pointer-events: none;
+  box-shadow: 0 4px 16px rgb(0 0 0 / .08); white-space: nowrap; direction: rtl; }
+.emergency { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; margin: 12px 0; background: var(--surface); }
+.emergency.strong { border-color: var(--danger); background: #fbefed; }
+.emergency a.chip { display: inline-flex; align-items: center; text-decoration: none; }
+.thread { display: flex; flex-direction: column; gap: 8px; max-height: 55vh; overflow-y: auto; padding: 8px 0; }
+.bubble { max-width: 85%; padding: 8px 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+.bubble p { margin: 0 0 4px; }
+.bubble.mine { align-self: flex-start; background: var(--soft); border-color: transparent; }
+.bubble.theirs { align-self: flex-end; }
+.bubble.flagged { border-color: var(--danger); }
+.composer { display: flex; gap: 8px; align-items: flex-end; margin-top: 8px; }
+.composer textarea { flex: 1; }
+.crisis { border: 2px solid var(--danger); background: #fbefed; }
+.crisis h3 { color: var(--danger); }
+input[type="range"] { width: 100%; accent-color: var(--primary); }
+/* Form fields outside <form> (cards) stack like inside forms. */
+label { display: block; margin-top: 8px; }
+textarea { display: block; width: 100%; box-sizing: border-box; }
+textarea:focus-visible { outline: 3px solid #9cc9bf; outline-offset: 2px; }

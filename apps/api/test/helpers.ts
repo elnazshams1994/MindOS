@@ -8,6 +8,7 @@ import { TokenService } from '../src/lib/jwt.ts';
 import { MemorySms } from '../src/modules/auth/sms.ts';
 import { MockGateway } from '../src/modules/payments/gateway.ts';
 import type { Deps } from '../src/lib/types.ts';
+import { FieldCrypto, LocalKeyProvider } from '../src/lib/field-crypto.ts';
 
 export const MANAGER_A = '+989120000101';
 export const MANAGER_B = '+989120000201';
@@ -29,6 +30,7 @@ export async function makeApp(overrides: { authRateLimitMax?: number; otpMaxPerW
     JWT_SECRET: 'test-secret-test-secret-test-secret-test-secret',
     OTP_PEPPER: 'test-pepper-test-pepper',
     SMS_PROVIDER: 'memory',
+    MINDOS_KEK: Buffer.alloc(32, 7).toString('base64'),
   });
   if (overrides.otpMaxPerWindow) config.otpMaxPerWindow = overrides.otpMaxPerWindow;
   const pool = new pg.Pool({ connectionString: config.DATABASE_URL, max: 5 });
@@ -36,7 +38,7 @@ export async function makeApp(overrides: { authRateLimitMax?: number; otpMaxPerW
   const sms = new MemorySms();
   const gateway = new MockGateway(config.API_ORIGIN);
   const deps: Deps = {
-    config, pool, sms, gateway, tokens: new TokenService(config.JWT_SECRET, config.accessTokenTtlSec),
+    config, pool, sms, gateway, fieldCrypto: new FieldCrypto(new LocalKeyProvider(config.MINDOS_KEK)), tokens: new TokenService(config.JWT_SECRET, config.accessTokenTtlSec),
     authRateLimitMax: overrides.authRateLimitMax ?? 10_000,
     globalRateLimitMax: 100_000,
   };
@@ -81,6 +83,7 @@ export function api(t: TestCtx, s: Session | null) {
       t.app.inject({ method: 'POST', url: '/api/v1' + url, payload: payload as object, headers: headers(h) }),
     put: (url: string, payload?: unknown, h?: Record<string, string>) =>
       t.app.inject({ method: 'PUT', url: '/api/v1' + url, payload: payload as object, headers: headers(h) }),
+    del: (url: string, h?: Record<string, string>) => t.app.inject({ method: 'DELETE', url: '/api/v1' + url, headers: headers(h) }),
   };
 }
 

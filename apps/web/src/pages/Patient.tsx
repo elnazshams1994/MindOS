@@ -4,6 +4,7 @@ import { navigate, usePath } from '../lib/router';
 import { useSession } from '../lib/session';
 import { consentText, decide, type ConsentState } from './Consent';
 import { PatientAppointments, PatientHome, TherapyRequestWizard } from './PatientCare';
+import { PatientMemory, PatientMessages } from './PatientClinical';
 
 const tabs = [
   { path: '/', label: 'خانه', icon: '⌂' },
@@ -22,6 +23,8 @@ export function PatientShell() {
           : path === '/' ? <PatientHome />
           : path === '/request' ? <TherapyRequestWizard />
           : path === '/appointments' ? <PatientAppointments />
+          : path === '/memory' ? <PatientMemory />
+          : path === '/messages' ? <PatientMessages />
           : <Soon title={tabs.find((t) => t.path === path)?.label ?? ''} />}
       </main>
       <nav className="bottom-nav" aria-label="منوی اصلی">
