@@ -233,6 +233,7 @@ export function PrivacyAdmin() {
 
   return (
     <>
+      <FeatureSwitches />
       <section className="card span2">
         <h3>درخواست‌های دسترسی پشتیبانی</h3>
         <p className="small muted">تیم پشتیبانی MindOS فقط با تأیید شما، برای مدت محدود و فقط در همان بخش، اطلاعات عملیاتی را می‌بیند. هیچ‌گاه به پرونده‌ی بالینی دسترسی ندارد.</p>
@@ -331,5 +332,42 @@ export function PrivacyAdmin() {
       {msg && <p className="ok span2">{msg}</p>}
       {error && <p className="error span2" role="alert">{error}</p>}
     </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+const featureLabel: Record<string, string> = { recording: 'ضبط جلسه', stt: 'تبدیل گفتار به متن', ai: 'پیش‌نویس هوش مصنوعی' };
+
+/** Recording / STT / AI: on only with recorded legal + clinical approval (platform owner); the manager can switch off at once. */
+function FeatureSwitches() {
+  const [d, setD] = useState<{ flags: Record<string, boolean>; approvals: { feature: string; legalRef: string; clinicalRef: string; at: string }[] } | null>(null);
+  const [error, setError] = useState('');
+  const load = useCallback(async () => setD(await request('GET', '/clinic/features')), []);
+  useEffect(() => { load().catch((e) => setError(e.message)); }, [load]);
+  const off = async (k: string) => {
+    if (!confirm(`${featureLabel[k]} خاموش شود؟ روشن کردن دوباره به تأییدیه‌ی تازه‌ی حقوقی و بالینی نیاز دارد.`)) return;
+    setError('');
+    try { await request('POST', `/clinic/features/${k}/disable`); await load(); } catch (e) { setError((e as Error).message); }
+  };
+  return (
+    <section className="card span2">
+      <h3>ضبط، متن و هوش مصنوعی</h3>
+      <p className="small muted">این قابلیت‌ها فقط پس از تأیید حقوقی و بالینی و توسط تیم پلتفرم روشن می‌شوند. شما هر زمان می‌توانید هر کدام را فوراً خاموش کنید.</p>
+      {d && (
+        <ul className="plain">
+          {(['recording', 'stt', 'ai'] as const).map((k) => {
+            const a = d.approvals.find((x) => x.feature === k);
+            return (
+              <li key={k} className="row between">
+                <span><strong>{featureLabel[k]}</strong>: {d.flags[k] ? 'روشن' : 'خاموش'}
+                  {a && <span className="small muted"> · تأییدیه‌ی حقوقی <span dir="ltr">{a.legalRef}</span> و بالینی <span dir="ltr">{a.clinicalRef}</span></span>}</span>
+                {d.flags[k] && <button className="link danger" onClick={() => off(k)}>خاموش کردن</button>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {error && <p className="error" role="alert">{error}</p>}
+    </section>
   );
 }

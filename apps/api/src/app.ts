@@ -33,6 +33,10 @@ export async function buildApp(deps: Deps, opts: { logger?: boolean } = {}): Pro
           level: deps.config.isProd ? 'info' : 'debug',
           // Never log credentials, tokens or cookies (SDS Ch12 logging rules).
           redact: ['req.headers.authorization', 'req.headers.cookie', 'res.headers["set-cookie"]'],
+          // Query strings can carry search terms (patient names, phone numbers): log the path only, never the body.
+          serializers: {
+            req: (r: { method: string; url: string; id: string }) => ({ method: r.method, path: r.url.split('?')[0], id: r.id }),
+          },
         }
       : false,
     bodyLimit: 64 * 1024,

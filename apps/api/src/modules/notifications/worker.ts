@@ -25,6 +25,10 @@ export async function runWorkerTick(deps: Deps): Promise<{ expired: number; sent
     });
   }
 
+  // Security alert rules (Ch12.62). Counts and ids only; the platform panel shows them.
+  const alerts = await deps.pool.query<{ n: number }>('select app.detect_security_alerts() as n');
+  if (alerts.rows[0]!.n > 0) console.warn(JSON.stringify({ level: 'warn', msg: 'security alert rules matched', matches: alerts.rows[0]!.n }));
+
   // Voice sessions past their window end; unfinished recordings become 'incomplete'.
   await deps.pool.query(`select app.end_overdue_voice_sessions($1)`, [GRACE_MINUTES]);
 

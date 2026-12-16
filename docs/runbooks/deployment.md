@@ -1,0 +1,24 @@
+# Deployment checklist (staging and production)
+
+The API refuses to start in `staging` / `production` unless all of these are set (fail closed):
+
+| Setting | Requirement |
+|---|---|
+| `KEY_PROVIDER=vault`, `VAULT_ADDR`, `VAULT_TOKEN`, `VAULT_TRANSIT_KEY` | Vault on the internal network. The token's policy allows only `transit/encrypt` and `transit/decrypt` on that key |
+| `OBJECT_STORE=s3`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | MinIO on the internal network, versioning on, server-side encryption on |
+| `TURN_URLS`, `TURN_SECRET` | coturn on 443/TLS (plan §10, Iranian network conditions) |
+| `AI_ENGINE` | `none` or `selfhosted` with internal `STT_URL` / `LLM_URL` |
+| SMS provider | **Missing.** An adapter for the chosen Iranian SMS provider must be written (pilot blocker) |
+| Payment gateway | **Missing.** An adapter for the clinic's gateway (open decision #8) must be written (pilot blocker) |
+| `JWT_SECRET`, `OTP_PEPPER`, `BACKUP_KEY` | Generated for this environment only, stored in the secret manager |
+
+Vault and MinIO must be internal hosts (private IP, `*.internal`, or listed in `INTERNAL_HOSTS`); a public host is refused at start-up.
+
+## Before every release
+```
+node scripts/release-gate.mjs --with-restore --with-load
+```
+It must print `RELEASE GATE PASSED`, which also requires every item in `docs/release/manual-gates.md` to be ticked with evidence.
+
+## Pipeline order (plan §7)
+Build → type check → tests (security matrix, tenant isolation, consent) → secret scan → dependency audit → staging → restore test → manual approval → production. Keep the previous version ready for rollback; migrations are forward-only, so a rollback of code must stay compatible with the newer schema.

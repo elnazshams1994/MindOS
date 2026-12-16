@@ -193,3 +193,4 @@ button.link.danger, button.link.danger:hover { background: none; color: var(--da
   .report { border: 0; padding: 0; }
   .staff .grid > :not(.report) { display: none; }
 }
+tr.alert-critical td { color: var(--danger); font-weight: 600; }

@@ -10,6 +10,7 @@ interface Health {
   migrations: string[]; notifications: { pending: number; failed24h: number; sent24h: number }; aiJobs: { queued: number; running: number; failed7d: number };
   voice: { live: number }; retention: { lastRun: string | null; purged30d: number }; tenants: Record<string, number> | null;
   engines: { stt: boolean; llm: boolean }; turnConfigured: boolean; uptimeSeconds: number;
+  backup: { lastFull: { at: string; status: string } | null; lastRestoreTest: { at: string; status: string; seconds: number } | null; openAlerts: number; criticalAlerts: number };
 }
 interface SupportReq { id: string; tenantId: string; tenantName: string; ticketRef: string; scope: string; durationMinutes: number; status: string; expiresAt: string | null; active: boolean; createdAt: string }
 
@@ -27,7 +28,7 @@ export function PlatformShell() {
         <button className="link" onClick={logout}>خروج</button>
       </header>
       <nav className="tabs" aria-label="بخش‌ها">
-        {[['tenants', 'کلینیک‌ها'], ['health', 'وضعیت فنی'], ['support', 'دسترسی پشتیبانی']].map(([k, l]) => (
+        {[['tenants', 'کلینیک‌ها'], ['alerts', 'هشدارهای امنیتی'], ['health', 'وضعیت فنی'], ['support', 'دسترسی پشتیبانی']].map(([k, l]) => (
           <button key={k} className={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => setTab(k!)}>{l}</button>
         ))}
       </nav>
@@ -37,6 +38,7 @@ export function PlatformShell() {
           {tab === 'tenants' && <Tenants owner={owner} />}
           {tab === 'health' && <PlatformHealth />}
           {tab === 'support' && <Support />}
+          {tab === 'alerts' && <Alerts owner={owner} />}
         </div>
       </main>
     </div>
@@ -48,6 +50,7 @@ function Tenants({ owner }: { owner: boolean }) {
   const [f, setF] = useState({ name: '', slug: '', managerPhone: '', status: 'trial' });
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
+  const [features, setFeatures] = useState<Tenant | null>(null);
   const load = useCallback(async () => setList(await request<Tenant[]>('GET', '/platform/tenants')), []);
   useEffect(() => { load().catch((e) => setError(e.message)); }, [load]);
   const act = async (fn: () => Promise<unknown>, ok: string) => {
@@ -72,6 +75,7 @@ function Tenants({ owner }: { owner: boolean }) {
                 <td>{fa(t.managers)}</td><td>{fa(t.therapists)}</td><td>{fa(t.reception)}</td><td>{fa(t.patients)}</td>
                 <td className="small">{t.lastActivity ? fmtDateTime(t.lastActivity) : '—'}</td>
                 {owner && <td className="actions">
+                  <button className="link" onClick={() => setFeatures(t)}>ضبط و هوش مصنوعی</button>
                   {t.status !== 'suspended'
                     ? <button className="link" onClick={() => confirm(`دسترسی همه‌ی کاربران «${t.name}» معلق شود؟`) && act(() => request('POST', `/platform/tenants/${t.id}/status`, { status: 'suspended' }), 'کلینیک معلق شد.')}>تعلیق</button>
                     : <button className="link" onClick={() => act(() => request('POST', `/platform/tenants/${t.id}/status`, { status: 'active' }), 'کلینیک فعال شد.')}>فعال‌سازی</button>}
@@ -82,6 +86,7 @@ function Tenants({ owner }: { owner: boolean }) {
           </tbody>
         </table>
       </section>
+      {features && <Features tenant={features} close={() => setFeatures(null)} />}
       {owner && (
         <section className="card">
           <h3>کلینیک جدید</h3>
@@ -125,6 +130,12 @@ function PlatformHealth() {
       <section className="card widget">
         <h3>جلسه‌ی آنلاین</h3>
         <p className="small">در جریان: {fa(h.voice.live)} · TURN: {h.turnConfigured ? 'پیکربندی شده' : 'پیکربندی نشده'}</p>
+      </section>
+      <section className="card widget">
+        <h3>پشتیبان‌گیری</h3>
+        <p className="small">آخرین پشتیبان کامل: {h.backup.lastFull ? `${fmtDateTime(h.backup.lastFull.at)} — ${h.backup.lastFull.status === 'succeeded' ? 'موفق' : 'ناموفق'}` : 'هنوز ثبت نشده'}</p>
+        <p className="small">آخرین تست بازیابی: {h.backup.lastRestoreTest ? `${fmtDateTime(h.backup.lastRestoreTest.at)} — ${h.backup.lastRestoreTest.status === 'succeeded' ? 'موفق' : 'ناموفق'} (${fa(h.backup.lastRestoreTest.seconds)} ثانیه)` : 'هنوز انجام نشده'}</p>
+        <p className={h.backup.criticalAlerts ? 'small error' : 'small'}>هشدار باز: {fa(h.backup.openAlerts)} (بحرانی: {fa(h.backup.criticalAlerts)})</p>
       </section>
       <section className="card widget">
         <h3>نگهداری داده و نسخه</h3>
@@ -204,6 +215,143 @@ function Support() {
           <pre className="json" dir="ltr">{JSON.stringify(view.data, null, 2)}</pre>
         </section>
       )}
+      {error && <p className="error span2" role="alert">{error}</p>}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+const featureName: Record<string, string> = { recording: 'ضبط جلسه', stt: 'تبدیل گفتار به متن', ai: 'پیش‌نویس هوش مصنوعی' };
+interface FeatureState { flags: Record<string, boolean>; approvals: { feature: string; legalRef: string; legalApprover: string; clinicalRef: string; clinicalApprover: string; at: string }[] }
+
+/** Switching on needs the legal and clinical approval references; the database refuses otherwise. */
+function Features({ tenant, close }: { tenant: Tenant; close: () => void }) {
+  const [d, setD] = useState<FeatureState | null>(null);
+  const [form, setForm] = useState<{ feature: string; legalRef: string; legalApprover: string; clinicalRef: string; clinicalApprover: string } | null>(null);
+  const [error, setError] = useState('');
+  const load = useCallback(async () => setD(await request<FeatureState>('GET', `/platform/tenants/${tenant.id}/features`)), [tenant.id]);
+  useEffect(() => { load().catch((e) => setError(e.message)); }, [load]);
+  const act = async (body: unknown) => {
+    setError('');
+    try { await request('POST', `/platform/tenants/${tenant.id}/features`, body); setForm(null); await load(); } catch (e) { setError((e as Error).message); }
+  };
+  return (
+    <section className="card span2">
+      <div className="row between"><h3>ضبط، متن و هوش مصنوعی — {tenant.name}</h3><button className="link" onClick={close}>بستن</button></div>
+      <p className="small muted">روشن کردن هر قابلیت فقط با شماره‌ی تأییدیه‌ی حقوقی و بالینی ممکن است و در گزارش ممیزی کلینیک ثبت می‌شود. مدیر کلینیک هر زمان می‌تواند آن را خاموش کند؛ پس از خاموش شدن، تأییدیه‌ی تازه لازم است.</p>
+      {d && (
+        <table>
+          <thead><tr><th>قابلیت</th><th>وضعیت</th><th>تأییدیه‌ها</th><th /></tr></thead>
+          <tbody>
+            {(['recording', 'stt', 'ai'] as const).map((k) => {
+              const a = d.approvals.find((x) => x.feature === k);
+              return (
+                <tr key={k}>
+                  <td>{featureName[k]}</td>
+                  <td>{d.flags[k] ? 'روشن' : 'خاموش'}</td>
+                  <td className="small">{a ? <>حقوقی: <span dir="ltr">{a.legalRef}</span> ({a.legalApprover}) · بالینی: <span dir="ltr">{a.clinicalRef}</span> ({a.clinicalApprover})</> : '—'}</td>
+                  <td className="actions">
+                    {d.flags[k]
+                      ? <button className="link" onClick={() => confirm(`${featureName[k]} برای «${tenant.name}» خاموش شود؟`) && act({ feature: k, enabled: false })}>خاموش</button>
+                      : <button className="link" onClick={() => setForm({ feature: k, legalRef: '', legalApprover: '', clinicalRef: '', clinicalApprover: '' })}>روشن با ثبت تأییدیه</button>}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+      {form && (
+        <form onSubmit={(e: FormEvent) => { e.preventDefault(); act({ ...form, enabled: true }); }}>
+          <h4>ثبت تأییدیه برای {featureName[form.feature]}</h4>
+          <label htmlFor="flr">شماره‌ی نظر حقوقی</label>
+          <input id="flr" dir="ltr" value={form.legalRef} minLength={3} maxLength={120} onChange={(e) => setForm({ ...form, legalRef: e.target.value })} required />
+          <label htmlFor="fla">تأییدکننده‌ی حقوقی</label>
+          <input id="fla" value={form.legalApprover} minLength={3} maxLength={120} onChange={(e) => setForm({ ...form, legalApprover: e.target.value })} required />
+          <label htmlFor="fcr">شماره‌ی تأییدیه‌ی بالینی</label>
+          <input id="fcr" dir="ltr" value={form.clinicalRef} minLength={3} maxLength={120} onChange={(e) => setForm({ ...form, clinicalRef: e.target.value })} required />
+          <label htmlFor="fca">تأییدکننده‌ی بالینی</label>
+          <input id="fca" value={form.clinicalApprover} minLength={3} maxLength={120} onChange={(e) => setForm({ ...form, clinicalApprover: e.target.value })} required />
+          <div className="row"><button className="primary">ثبت و روشن کردن</button><button type="button" className="secondary" onClick={() => setForm(null)}>انصراف</button></div>
+        </form>
+      )}
+      {error && <p className="error" role="alert">{error}</p>}
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+interface Alert { id: string; rule: string; severity: string; subject: string; tenantName: string | null; hits: number; firstSeen: string; lastSeen: string; status: string }
+const ruleName: Record<string, string> = {
+  auth_abuse: 'تلاش مکرر ورود از یک نشانی', token_reuse: 'استفاده‌ی دوباره از توکن (احتمال سرقت نشست)', authorization_failures: 'رد دسترسی مکرر یک حساب',
+  cross_tenant_attempt: 'تلاش دسترسی به داده‌ی کلینیک دیگر', clinical_access_spike: 'باز کردن غیرعادی پرونده‌های زیاد', ai_failures: 'شکست پردازش متن/هوش مصنوعی',
+  sms_failures: 'شکست ارسال پیامک', backup_failed: 'شکست پشتیبان‌گیری', backup_missing: 'پشتیبان کامل در ۲۶ ساعت گذشته نبوده',
+};
+const sevName: Record<string, string> = { critical: 'بحرانی', high: 'بالا', medium: 'متوسط' };
+
+function Alerts({ owner }: { owner: boolean }) {
+  const [list, setList] = useState<Alert[]>([]);
+  const [tenants, setTenants] = useState<Tenant[]>([]);
+  const [target, setTarget] = useState({ tenantId: '', phone: '' });
+  const [error, setError] = useState('');
+  const [msg, setMsg] = useState('');
+  const load = useCallback(async () => {
+    const [a, t] = await Promise.all([request<Alert[]>('GET', '/platform/alerts'), request<Tenant[]>('GET', '/platform/tenants')]);
+    setList(a); setTenants(t);
+  }, []);
+  useEffect(() => { load().catch((e) => setError(e.message)); }, [load]);
+  const act = async (fn: () => Promise<unknown>, ok?: string) => {
+    setError(''); setMsg('');
+    try { await fn(); await load(); if (ok) setMsg(ok); } catch (e) { setError((e as Error).message); }
+  };
+  const revoke = (body: object, label: string) => confirm(`همه‌ی نشست‌های ${label} بسته شود؟ کاربران باید دوباره وارد شوند.`) &&
+    act(async () => { const r = await request<{ revoked: number }>('POST', '/platform/sessions/revoke', body); setMsg(`${fa(r.revoked)} نشست بسته شد.`); });
+  return (
+    <>
+      <section className="card span2">
+        <h3>هشدارهای امنیتی</h3>
+        <p className="small muted">قواعد هر دقیقه اجرا می‌شوند. هشدارها فقط شناسه و تعداد دارند، نه محتوا. راهنمای پاسخ: docs/runbooks/incident-response.md</p>
+        {list.length === 0 && <p className="ok small">هشداری ثبت نشده است.</p>}
+        {list.length > 0 && (
+          <table>
+            <thead><tr><th>قاعده</th><th>شدت</th><th>موضوع</th><th>کلینیک</th><th>تعداد</th><th>آخرین بار</th><th /></tr></thead>
+            <tbody>
+              {list.map((a) => (
+                <tr key={a.id} className={a.status === 'open' && a.severity === 'critical' ? 'alert-critical' : ''}>
+                  <td>{ruleName[a.rule] ?? a.rule}</td>
+                  <td>{sevName[a.severity] ?? a.severity}</td>
+                  <td dir="ltr" className="small">{a.subject}</td>
+                  <td>{a.tenantName ?? '—'}</td>
+                  <td>{fa(a.hits)}</td>
+                  <td className="small">{fmtDateTime(a.lastSeen)}</td>
+                  <td className="actions">{a.status === 'open' ? <button className="link" onClick={() => act(() => request('POST', `/platform/alerts/${a.id}/ack`))}>بررسی شد</button> : <span className="small muted">بررسی‌شده</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+      {owner && (
+        <section className="card">
+          <h3>اقدام اضطراری</h3>
+          <p className="small muted">برای مهار یک حادثه: بستن همه‌ی نشست‌ها. در گزارش ممیزی و رویدادهای امنیتی ثبت می‌شود.</p>
+          <label htmlFor="rt">همه‌ی کاربران یک کلینیک</label>
+          <div className="row">
+            <select id="rt" value={target.tenantId} onChange={(e) => setTarget({ ...target, tenantId: e.target.value })}>
+              <option value="">انتخاب کنید</option>
+              {tenants.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+            <button className="secondary" disabled={!target.tenantId} onClick={() => revoke({ tenantId: target.tenantId }, 'این کلینیک')}>بستن نشست‌ها</button>
+          </div>
+          <label htmlFor="rp">یک حساب (شماره موبایل)</label>
+          <div className="row">
+            <input id="rp" dir="ltr" inputMode="tel" value={target.phone} onChange={(e) => setTarget({ ...target, phone: e.target.value })} />
+            <button className="secondary" disabled={target.phone.length < 10} onClick={() => revoke({ phone: target.phone }, 'این حساب')}>بستن نشست‌ها</button>
+          </div>
+          <p className="small muted">برای تعلیق کامل یک کلینیک از بخش «کلینیک‌ها» استفاده کنید.</p>
+        </section>
+      )}
+      {msg && <p className="ok span2">{msg}</p>}
       {error && <p className="error span2" role="alert">{error}</p>}
     </>
   );

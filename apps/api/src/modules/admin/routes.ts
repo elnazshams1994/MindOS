@@ -251,6 +251,23 @@ export async function adminRoutes(app: FastifyInstance) {
     return ok({ id, status: 'rejected' });
   }));
 
+  // ---- Recording / STT / AI: the manager sees status and approvals and can switch a feature off at once ----
+  app.get('/clinic/features', M, async (req) => tx(req, async (c, ctx) => {
+    const s = await c.query(`select recording_enabled as recording, stt_enabled as stt, ai_enabled as ai from clinic_settings where tenant_id = $1`, [ctx.tenantId]);
+    const a = await c.query(`select feature, legal_ref as "legalRef", legal_approver as "legalApprover", clinical_ref as "clinicalRef",
+                                     clinical_approver as "clinicalApprover", created_at as at
+                                from feature_approvals where revoked_at is null order by feature`);
+    return ok({ flags: s.rows[0], approvals: a.rows });
+  }));
+
+  app.post('/clinic/features/:feature/disable', M, async (req) => tx(req, async (c, ctx) => {
+    const { feature } = parse(z.object({ feature: z.enum(['recording', 'stt', 'ai']) }), req.params);
+    await c.query(`select app.clinic_disable_feature($1)`, [feature]);
+    await audit(c, { tenantId: ctx.tenantId, actorUserId: ctx.userId, actorRole: ctx.role, action: 'clinic.feature.disable', result: 'success',
+      correlationId: req.id, ip: req.ip, metadata: { feature } });
+    return ok({ feature, enabled: false });
+  }));
+
   // ---- Retention policies ----
   app.get('/clinic/retention', M, async (req) => tx(req, async (c) => {
     const p = await c.query(`select data_type as "dataType", retain_days as "retainDays", updated_at as "updatedAt" from retention_policies order by data_type`);

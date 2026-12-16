@@ -13,7 +13,7 @@ export interface ObjectStore {
   delete(key: string): Promise<void>;
 }
 
-const KEY_RE = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\/\d{1,6}$/;
+export const KEY_RE = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\/\d{1,6}$/;
 
 export class LocalObjectStore implements ObjectStore {
   private readonly root: string;

@@ -21,7 +21,7 @@ const PUBLIC_AI_PROVIDERS = /(^|\.)(openai\.com|anthropic\.com|googleapis\.com|g
 export function assertInternalHost(rawUrl: string, allowed: string[]): void {
   const u = new URL(rawUrl);
   const host = u.hostname.replace(/^\[|\]$/g, '').toLowerCase();
-  if (PUBLIC_AI_PROVIDERS.test(host)) throw new Error(`AI engine host ${host} is an external provider; clinical data must stay self-hosted`);
+  if (PUBLIC_AI_PROVIDERS.test(host)) throw new Error(`Host ${host} is an external provider; clinical data must stay self-hosted`);
   if (allowed.includes(host)) return;
   if (host === 'localhost' || host.endsWith('.internal') || host.endsWith('.local') || host.endsWith('.svc.cluster.local')) return;
   const v = isIP(host);
@@ -31,7 +31,7 @@ export function assertInternalHost(rawUrl: string, allowed: string[]): void {
   } else if (v === 6) {
     if (host === '::1' || /^f[cd]/.test(host)) return;
   }
-  throw new Error(`AI engine host ${host} is not an internal address; add it to AI_ALLOWED_HOSTS only if it is self-hosted`);
+  throw new Error(`Host ${host} is not an internal address; add it to AI_ALLOWED_HOSTS or INTERNAL_HOSTS only if it is self-hosted`);
 }
 
 async function call(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {

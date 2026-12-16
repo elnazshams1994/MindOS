@@ -11,7 +11,7 @@ const Env = z.object({
   /** Public origin of the API as seen by browsers and payment gateways (dev: same as web via proxy). */
   API_ORIGIN: z.string().url().optional(),
   /** Key-encryption key for field encryption (32 bytes, base64). Dev/test only — production uses Vault/KMS. */
-  MINDOS_KEK: z.string().min(40),
+  MINDOS_KEK: z.string().min(40).optional(),
   /** TURN for voice sessions (coturn, use-auth-secret). Comma-separated turn:/turns: URLs. Required outside dev. */
   TURN_URLS: z.string().optional(),
   TURN_SECRET: z.string().min(16).optional(),
@@ -25,6 +25,22 @@ const Env = z.object({
   LLM_MODEL: z.string().default('unset'),
   /** Extra internal host names allowed for the engines (private IPs, localhost, *.internal are always allowed). */
   AI_ALLOWED_HOSTS: z.string().optional(),
+  /** Field-encryption key provider: 'local' (dev/test KEK in MINDOS_KEK) or Vault Transit (required in production). */
+  KEY_PROVIDER: z.enum(['local', 'vault']).default('local'),
+  VAULT_ADDR: z.string().url().optional(),
+  VAULT_TOKEN: z.string().min(8).optional(),
+  VAULT_TRANSIT_KEY: z.string().default('mindos-kek'),
+  /** Recording chunks: local files (dev) or an S3-compatible store such as MinIO (required in production). */
+  OBJECT_STORE: z.enum(['local', 's3']).default('local'),
+  S3_ENDPOINT: z.string().url().optional(),
+  S3_BUCKET: z.string().optional(),
+  S3_REGION: z.string().default('us-east-1'),
+  S3_ACCESS_KEY: z.string().optional(),
+  S3_SECRET_KEY: z.string().min(8).optional(),
+  /** Internal host names allowed for Vault and the object store (private IPs, localhost, *.internal always are). */
+  INTERNAL_HOSTS: z.string().optional(),
+  /** Payment gateway adapter. Only the mock exists until the clinic's gateway is chosen (open decision #8). */
+  PAYMENT_PROVIDER: z.enum(['mock']).default('mock'),
 });
 
 export type Config = Omit<z.infer<typeof Env>, 'API_ORIGIN'> & {
@@ -60,10 +76,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (isProd && (!c.TURN_URLS || !c.TURN_SECRET)) {
     throw new Error('TURN_URLS and TURN_SECRET are required outside development/test');
   }
-  if (isProd) {
-    // The local KEK provider is for development only; a Vault/KMS provider is required (Phase 7).
-    throw new Error('Field encryption requires a Vault/KMS key provider outside development/test');
+  if (isProd && c.KEY_PROVIDER !== 'vault') throw new Error('Field encryption requires KEY_PROVIDER=vault outside development/test');
+  if (c.KEY_PROVIDER === 'vault' && (!c.VAULT_ADDR || !c.VAULT_TOKEN)) throw new Error('KEY_PROVIDER=vault needs VAULT_ADDR and VAULT_TOKEN');
+  if (c.KEY_PROVIDER === 'local' && !c.MINDOS_KEK) throw new Error('KEY_PROVIDER=local needs MINDOS_KEK');
+  if (isProd && c.OBJECT_STORE !== 's3') throw new Error('Recordings require OBJECT_STORE=s3 (MinIO) outside development/test');
+  if (c.OBJECT_STORE === 's3' && (!c.S3_ENDPOINT || !c.S3_BUCKET || !c.S3_ACCESS_KEY || !c.S3_SECRET_KEY)) {
+    throw new Error('OBJECT_STORE=s3 needs S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY and S3_SECRET_KEY');
   }
+  if (isProd && c.PAYMENT_PROVIDER === 'mock') throw new Error('A real payment gateway adapter is required outside development/test');
   return {
     ...c,
     API_ORIGIN: c.API_ORIGIN ?? c.WEB_ORIGIN,

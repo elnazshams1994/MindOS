@@ -6,3 +6,5 @@ dist/
 !.env.example
 coverage/
 *.log
+*.mbk
+release-gate-report.md

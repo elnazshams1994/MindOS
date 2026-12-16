@@ -70,9 +70,49 @@ export async function platformRoutes(app: FastifyInstance) {
 
   app.get('/platform/health', P, async (req) => tx(req, async (c) => {
     const h = (await c.query<{ j: Record<string, unknown> }>(`select app.platform_health() as j`)).rows[0]!.j;
-    return ok({ ...h, engines: { stt: !!deps.ai.stt, llm: !!deps.ai.llm }, turnConfigured: deps.config.turnUrls.length > 0,
+    const b = (await c.query<{ j: Record<string, unknown> }>(`select app.platform_backup_status() as j`)).rows[0]!.j;
+    return ok({ ...h, backup: b, engines: { stt: !!deps.ai.stt, llm: !!deps.ai.llm }, turnConfigured: deps.config.turnUrls.length > 0,
       uptimeSeconds: Math.round(process.uptime()) });
   }));
+
+  // ---- Recording / STT / AI: on only with a recorded legal + clinical approval (the database enforces it) ----
+  app.get('/platform/tenants/:tenantId/features', P, async (req) => {
+    const { tenantId } = parse(Tenant, req.params);
+    return tx(req, async (c) => ok((await c.query<{ j: unknown }>(`select app.platform_tenant_features($1) as j`, [tenantId])).rows[0]!.j));
+  });
+
+  app.post('/platform/tenants/:tenantId/features', P, async (req) => {
+    const { tenantId } = parse(Tenant, req.params);
+    const Ref = z.string().trim().min(3).max(120);
+    const b = parse(z.discriminatedUnion('enabled', [
+      z.object({ feature: z.enum(['recording', 'stt', 'ai']), enabled: z.literal(true), legalRef: Ref, legalApprover: Ref, clinicalRef: Ref, clinicalApprover: Ref }),
+      z.object({ feature: z.enum(['recording', 'stt', 'ai']), enabled: z.literal(false) }),
+    ]), req.body);
+    await tx(req, (c) => c.query(`select app.platform_set_feature($1, $2, $3, $4, $5, $6, $7)`, b.enabled
+      ? [tenantId, b.feature, true, b.legalRef, b.legalApprover, b.clinicalRef, b.clinicalApprover]
+      : [tenantId, b.feature, false, null, null, null, null]));
+    return ok({ tenantId, feature: b.feature, enabled: b.enabled });
+  });
+
+  // ---- Incident response ----
+  app.get('/platform/alerts', P, async (req) => tx(req, async (c) => ok((await c.query(
+    `select id, rule, severity, subject, tenant_name as "tenantName", hits, first_seen as "firstSeen", last_seen as "lastSeen", status
+       from app.platform_alerts()`)).rows)));
+
+  app.post('/platform/alerts/:id/ack', P, async (req) => {
+    const { id } = parse(z.object({ id: z.string().uuid() }), req.params);
+    await tx(req, (c) => c.query(`select app.platform_ack_alert($1)`, [id]));
+    return ok({ id, status: 'acknowledged' });
+  });
+
+  app.post('/platform/sessions/revoke', P, async (req) => {
+    const b = parse(z.union([z.object({ tenantId: z.string().uuid() }), z.object({ phone: z.string().min(10).max(16) })]), req.body);
+    let phone: string | null = null;
+    if ('phone' in b) { phone = normalizeIranMobile(b.phone); if (!phone) throw Errors.unprocessable('Invalid mobile number'); }
+    const n = await tx(req, async (c) => (await c.query<{ n: number }>(`select app.platform_revoke_sessions($1, $2) as n`,
+      ['tenantId' in b ? b.tenantId : null, phone])).rows[0]!.n);
+    return ok({ revoked: n });
+  });
 
   // ---- Support access ----
   app.get('/platform/support', P, async (req) => tx(req, async (c) => ok((await c.query(

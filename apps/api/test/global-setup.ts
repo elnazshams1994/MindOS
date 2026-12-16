@@ -1,3 +1,4 @@
+import pg from 'pg';
 // Starts a throwaway PostgreSQL cluster for the test run (real RLS, real roles — no mocks).
 import { randomBytes } from 'node:crypto';
 import { rm } from 'node:fs/promises';
@@ -26,6 +27,15 @@ export default async function setup(project: TestProject) {
 
   const a = await provisionClinic(adminUrl, { slug: 'clinic-a', name: 'Clinic A', managerPhoneE164: '+989120000101' });
   const b = await provisionClinic(adminUrl, { slug: 'clinic-b', name: 'Clinic B', managerPhoneE164: '+989120000201' });
+
+  // Synthetic approvals so tests may switch recording/STT/AI on for the two test clinics (Phase 7 gate).
+  const pgc = new pg.Client({ connectionString: adminUrl });
+  await pgc.connect();
+  for (const t of [a.tenantId, b.tenantId]) for (const f of ['recording', 'stt', 'ai']) {
+    await pgc.query(`insert into feature_approvals (tenant_id, feature, legal_ref, legal_approver, clinical_ref, clinical_approver)
+                     values ($1, $2, 'TEST-LEGAL', 'synthetic', 'TEST-CLINICAL', 'synthetic')`, [t, f]);
+  }
+  await pgc.end();
 
   project.provide('adminUrl', adminUrl);
   project.provide('appUrl', appUrl);

@@ -10,7 +10,10 @@
     "dev:api": "npm run dev --prefix apps/api",
     "dev:web": "npm run dev --prefix apps/web",
     "test": "npm test --prefix apps/api",
-    "typecheck": "npm run typecheck --prefix apps/api && npm run typecheck --prefix apps/web"
+    "typecheck": "npm run typecheck --prefix apps/api && npm run typecheck --prefix apps/web",
+    "release-gate": "node scripts/release-gate.mjs"
   },
-  "engines": { "node": ">=22" }
+  "engines": {
+    "node": ">=22"
+  }
 }

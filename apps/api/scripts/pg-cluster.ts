@@ -12,8 +12,8 @@ export interface ClusterOptions {
   appPassword: string;
 }
 
-const SUPERUSER = 'postgres';
-const SUPERUSER_PASSWORD = 'local-superuser-dev-only';
+export const SUPERUSER = 'postgres';
+export const SUPERUSER_PASSWORD = 'local-superuser-dev-only';
 
 export async function startCluster(o: ClusterOptions, init: boolean): Promise<EmbeddedPostgres> {
   const cluster = new EmbeddedPostgres({

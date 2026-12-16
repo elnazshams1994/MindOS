@@ -3,7 +3,7 @@ import type pg from 'pg';
 import { Errors } from '../../lib/errors.ts';
 import type { FieldCrypto } from '../../lib/field-crypto.ts';
 import type { Role } from '../../lib/types.ts';
-import { audit } from '../audit/audit.ts';
+import { audit, securityEvent } from '../audit/audit.ts';
 
 export interface Ctx { tenantId: string; userId: string; membershipId: string; role: Role }
 
@@ -32,6 +32,12 @@ export async function loadCase(
   );
   const row = r.rows[0];
   if (!row) {
+    // A case id that exists in another clinic is a cross-tenant probe, not a stale link: raise a security event.
+    const other = (await c.query<{ t: string | null }>('select app.case_tenant($1) as t', [caseId]).catch(() => ({ rows: [{ t: null }] }))).rows[0]?.t;
+    if (other && other !== ctx.tenantId) {
+      await securityEvent(req.server.deps.pool, { severity: 'high', eventType: 'cross_tenant_attempt', userId: ctx.userId, tenantId: ctx.tenantId,
+        ip: req.ip, correlationId: req.id, details: { resource: 'therapy_case' } });
+    }
     // Separate connection: the denial must survive the rollback of this transaction.
     await audit(req.server.deps.pool, {
       tenantId: ctx.tenantId, actorUserId: ctx.userId, actorRole: ctx.role, action: 'clinical.case.access',

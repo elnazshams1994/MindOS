@@ -53,3 +53,14 @@ npm test
 
 > نکته: درایو D با FAT32 فرمت شده؛ به همین دلیل npm workspaces (که symlink لازم دارد) استفاده نشده
 > و داده‌ی PostgreSQL در `%USERPROFILE%\.mindos` روی درایو C نگه‌داری می‌شود.
+
+## Hardening and pilot readiness (Phase 7)
+- Production requires Vault (keys), MinIO (recordings), TURN, and a real SMS provider and payment gateway; the API refuses to start otherwise. See `docs/runbooks/deployment.md`.
+- Recording, speech-to-text and AI are switched on only with recorded legal and clinical approval references (platform panel). The clinic manager can always switch them off.
+- Backups: `scripts/backup.ts` (encrypted) and `scripts/restore-test.ts`. Load test: `scripts/load-test.ts` (synthetic data).
+- Before every release, run:
+  ```
+  node scripts/release-gate.mjs --with-restore --with-load
+  ```
+  Human gates are listed in `docs/release/manual-gates.md`.
+- Runbooks: `docs/runbooks/` (incident response, backup and restore, deployment, pilot onboarding).
