@@ -11,6 +11,7 @@ import { assertInternalHost, buildEngines } from './modules/ai/engines.ts';
 import { VaultTransitKeyProvider } from './lib/vault.ts';
 import { S3ObjectStore } from './modules/voice/s3-store.ts';
 import { ClamdScanner, DevScanner } from './modules/attachments/scanner.ts';
+import { Vapid, WebPushSender } from './modules/push/webpush.ts';
 
 const config = loadConfig();
 const pool = createPool(config.DATABASE_URL);
@@ -25,10 +26,15 @@ const objectStore = config.OBJECT_STORE === 's3'
 const scanner = config.MALWARE_SCANNER === 'clamd'
   ? (assertInternalHost(`tcp://${config.CLAMD_HOST}:${config.CLAMD_PORT}`, internal), new ClamdScanner(config.CLAMD_HOST!, config.CLAMD_PORT))
   : new DevScanner();
+// Push services are external (Google, Mozilla, Apple, Microsoft): they relay only encrypted, neutral payloads.
+const push = config.VAPID_PUBLIC_KEY
+  ? { sender: new WebPushSender(new Vapid(config.VAPID_PUBLIC_KEY, config.VAPID_PRIVATE_KEY!, config.VAPID_SUBJECT!)), publicKey: config.VAPID_PUBLIC_KEY,
+      allowedHosts: (config.PUSH_ALLOWED_HOSTS ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean) }
+  : undefined;
 const deps = {
   config, pool, tokens: new TokenService(config.JWT_SECRET, config.accessTokenTtlSec), sms: new DevOutboxSms(),
   gateway: new MockGateway(config.API_ORIGIN), fieldCrypto: new FieldCrypto(keyProvider),
-  objectStore, scanner,
+  objectStore, scanner, push,
   ai: buildEngines(config),
 };
 const app = await buildApp(deps, { logger: true });

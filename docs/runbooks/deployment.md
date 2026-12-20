@@ -9,6 +9,7 @@ The API refuses to start in `staging` / `production` unless all of these are set
 | `TURN_URLS`, `TURN_SECRET` | coturn on 443/TLS (plan §10, Iranian network conditions) |
 | `AI_ENGINE` | `none` or `selfhosted` with internal `STT_URL` / `LLM_URL` |
 | `MALWARE_SCANNER=clamd`, `CLAMD_HOST`, `CLAMD_PORT` | ClamAV daemon on the internal network, signatures updated daily (freshclam). Uploads are refused while it is down |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (optional) | Web Push. Generate with `npx tsx scripts/vapid-keys.ts`; keep the private key in the secret manager. Changing keys invalidates every device subscription. Outbound HTTPS to the push services (fcm.googleapis.com, updates.push.services.mozilla.com, web.push.apple.com, *.notify.windows.com) must be allowed |
 | SMS provider | **Missing.** An adapter for the chosen Iranian SMS provider must be written (pilot blocker) |
 | Payment gateway | **Missing.** An adapter for the clinic's gateway (open decision #8) must be written (pilot blocker) |
 | `JWT_SECRET`, `OTP_PEPPER`, `BACKUP_KEY` | Generated for this environment only, stored in the secret manager |

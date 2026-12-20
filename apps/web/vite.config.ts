@@ -27,11 +27,18 @@ export default defineConfig({
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [{ urlPattern: /\/api\//, handler: 'NetworkOnly' }],
+        // Web Push: show neutral notifications and open the app (public/push-sw.js).
+        importScripts: ['/push-sw.js'],
       },
     }),
   ],
   server: {
     port: 5173,
+    proxy: { '/api': { target: 'http://127.0.0.1:4000', changeOrigin: false, ws: true } },
+  },
+  // `vite preview` serves the production build with its service worker (needed to try push locally).
+  preview: {
+    port: 4173,
     proxy: { '/api': { target: 'http://127.0.0.1:4000', changeOrigin: false, ws: true } },
   },
 });

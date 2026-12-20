@@ -17,6 +17,7 @@ reference to the evidence (report, opinion, ticket) written after the item. Tick
 - [ ] RPO/RTO agreed (open decision #7) and a real restore of production-like data met them. Evidence:
 - [ ] Incident response drill held with the runbook (docs/runbooks/incident-response.md). Evidence:
 - [ ] Monitoring: security alerts and backup alerts reach an on-call person. Evidence:
+- [ ] Web Push tested on staging with real devices (Android Chrome, desktop browsers, iPhone with the app on the home screen); SMS fallback observed when push is unavailable. Evidence:
 - [ ] ClamAV on staging blocks the EICAR test file through the app, and its signatures update daily. Evidence:
 
 ## Pilot (Nik Andishan)

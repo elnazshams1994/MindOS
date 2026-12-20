@@ -1,3 +1,4 @@
+import { pushRoutes } from './modules/push/routes.ts';
 import { attachmentRoutes } from './modules/attachments/routes.ts';
 import { randomUUID } from 'node:crypto';
 import cookie from '@fastify/cookie';
@@ -98,6 +99,7 @@ export async function buildApp(deps: Deps, opts: { logger?: boolean } = {}): Pro
       await api.register(platformRoutes);
       await api.register(privacyRoutes);
       await api.register(attachmentRoutes);
+      await api.register(pushRoutes);
     },
     { prefix: '/api/v1' },
   );

@@ -42,7 +42,7 @@ run('API test suite (incl. security matrix, tenant isolation, consent chain)', a
     [/-----BEGIN [A-Z ]*PRIVATE KEY-----/, 'private key'],
     [/\bAKIA(?!IOSFODNN7EXAMPLE)[0-9A-Z]{16}\b/, 'AWS access key'], // AWS's published documentation key is allowed
     [/\b(hvs|s)\.[A-Za-z0-9]{24,}\b/, 'Vault token'],
-    [/^(JWT_SECRET|OTP_PEPPER|MINDOS_KEK|BACKUP_KEY|VAULT_TOKEN|S3_SECRET_KEY|TURN_SECRET)=\S{8,}/m, 'secret assignment'],
+    [/^(JWT_SECRET|OTP_PEPPER|MINDOS_KEK|BACKUP_KEY|VAULT_TOKEN|S3_SECRET_KEY|TURN_SECRET|VAPID_PRIVATE_KEY)=\S{8,}/m, 'secret assignment'],
   ];
   const hits = [];
   for (const f of files) {

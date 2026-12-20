@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { PushSettings } from '../components/PushSettings';
 import { Icon, type IconName } from '../components/Icon';
 import { download, request } from '../lib/api';
 import { fmtDateTime } from '../lib/format';
@@ -122,6 +123,7 @@ function Profile() {
         ))}
       </div>
       {error && <p className="error" role="alert">{error}</p>}
+      <PushSettings />
       <MyData />
       <p className="muted small">وارد شده با {me?.user.phone.replace('+98', '0')}</p>
       <button className="secondary" onClick={logout}>خروج از حساب</button>

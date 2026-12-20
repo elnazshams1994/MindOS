@@ -5,6 +5,7 @@ import { lockAppointment, transition } from '../scheduling/core.ts';
 import { GRACE_MINUTES } from '../voice/authorize.ts';
 import { runAiTick } from '../ai/pipeline.ts';
 import { runRetentionTick } from '../retention/engine.ts';
+import { runPushTick } from '../push/deliver.ts';
 
 /**
  * Background work (in-process for the MVP; moves to a queue with the AI/STT jobs in Phase 5):
@@ -31,6 +32,9 @@ export async function runWorkerTick(deps: Deps): Promise<{ expired: number; sent
 
   // Voice sessions past their window end; unfinished recordings become 'incomplete'.
   await deps.pool.query(`select app.end_overdue_voice_sessions($1)`, [GRACE_MINUTES]);
+
+  // Push first: a delivered push replaces some SMS; otherwise the SMS below is the fallback.
+  await runPushTick(deps);
 
   const claimed = await deps.pool.query<{ id: string; tenant_id: string; user_id: string }>(`select * from app.claim_due_notifications(50)`);
   for (const n of claimed.rows) {

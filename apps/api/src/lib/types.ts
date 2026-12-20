@@ -1,3 +1,4 @@
+import type { PushSender } from '../modules/push/webpush.ts';
 import type { MalwareScanner } from '../modules/attachments/scanner.ts';
 import type pg from 'pg';
 import type { Config } from './config.ts';
@@ -34,6 +35,8 @@ export interface Deps {
   objectStore: ObjectStore;
   /** Malware scanner for uploads (ClamAV in production; the EICAR-only dev scanner when absent). */
   scanner?: MalwareScanner;
+  /** Web Push sender and VAPID public key (absent = push off). */
+  push?: { sender: PushSender; publicKey: string; allowedHosts: string[] };
   /** Self-hosted STT/LLM engines (null = not configured; jobs then wait). */
   ai: AiEngines;
   /** Per-IP limit for /auth/* endpoints per minute. */

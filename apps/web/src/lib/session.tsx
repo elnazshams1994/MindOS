@@ -1,3 +1,4 @@
+import { unsubscribeThisDevice } from '../components/PushSettings';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { request, setAccessToken, tryRefresh, type Me } from './api';
 
@@ -36,6 +37,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [reload]);
 
   const logout = useCallback(async () => {
+    await unsubscribeThisDevice(); // the server also stops pushes to a signed-out session
     await request('POST', '/auth/logout').catch(() => {});
     setAccessToken(null);
     setMe(null);

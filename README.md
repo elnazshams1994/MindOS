@@ -70,3 +70,8 @@ npm test
 - Therapists can listen to complete session recordings inside the case; every play is audited.
 - Patients can change an appointment's time themselves, outside the clinic's cancellation window.
 - CI: `.github/workflows/ci.yml` runs `node scripts/release-gate.mjs --automated-only`.
+
+## Push notifications (Phase 9)
+- Patients and therapists can turn on notifications per device (profile screen). Texts are always neutral; push services only relay encrypted payloads (RFC 8291, VAPID), implemented without extra libraries.
+- A delivered push replaces reminder SMS; if push is unavailable (e.g. iPhone without the home-screen app), the SMS is sent. Crisis alerts always go by both.
+- Optional configuration: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (`npx tsx scripts/vapid-keys.ts`).

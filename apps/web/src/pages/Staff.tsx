@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { PushSettings } from '../components/PushSettings';
 import { request, roleLabel, toPersianDigits, type Role } from '../lib/api';
 import { useSession } from '../lib/session';
 import {
@@ -59,7 +60,7 @@ export function StaffShell() {
           {tab === 'schedule' && <ScheduleView desk={role !== 'therapist'} joinVoice={role === 'therapist' ? setVoiceId : undefined} />}
           {tab === 'requests' && <CareRequests />}
           {tab === 'hours' && <AvailabilityEditor path="/therapist/availability" />}
-          {tab === 'profile' && <TherapistProfileForm />}
+          {tab === 'profile' && <><TherapistProfileForm /><PushSettings /></>}
           {tab === 'book' && <DeskBooking />}
           {tab === 'therapists' && <TherapistsAdmin />}
           {tab === 'settings' && <ClinicSettingsForm />}

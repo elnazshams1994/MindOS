@@ -45,6 +45,12 @@ const Env = z.object({
   MALWARE_SCANNER: z.enum(['dev', 'clamd']).default('dev'),
   CLAMD_HOST: z.string().optional(),
   CLAMD_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
+  /** Web Push (VAPID). Optional: without keys, push is off and SMS is used as before. */
+  VAPID_PUBLIC_KEY: z.string().optional(),
+  VAPID_PRIVATE_KEY: z.string().optional(),
+  VAPID_SUBJECT: z.string().optional(),
+  /** Extra push-service hosts (tests/staging only); the browser vendors' services are always allowed. */
+  PUSH_ALLOWED_HOSTS: z.string().optional(),
 });
 
 export type Config = Omit<z.infer<typeof Env>, 'API_ORIGIN'> & {
@@ -89,6 +95,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   if (isProd && c.MALWARE_SCANNER !== 'clamd') throw new Error('Uploads require MALWARE_SCANNER=clamd (ClamAV) outside development/test');
   if (c.MALWARE_SCANNER === 'clamd' && !c.CLAMD_HOST) throw new Error('MALWARE_SCANNER=clamd needs CLAMD_HOST');
+  const vapidSet = [c.VAPID_PUBLIC_KEY, c.VAPID_PRIVATE_KEY, c.VAPID_SUBJECT].filter(Boolean).length;
+  if (vapidSet !== 0 && vapidSet !== 3) throw new Error('Web Push needs VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT together');
+  if (isProd && c.PUSH_ALLOWED_HOSTS) throw new Error('PUSH_ALLOWED_HOSTS is for tests and staging only');
   if (isProd && c.PAYMENT_PROVIDER === 'mock') throw new Error('A real payment gateway adapter is required outside development/test');
   return {
     ...c,
