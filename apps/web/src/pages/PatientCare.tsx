@@ -308,7 +308,7 @@ function PaymentCard({ a }: { a: Appointment }) {
   return (
     <div className="card sand">
       <div className="p-card-head">
-        <span className="p-ic"><Icon name="card" /></span><h3>پرداخت جلسه {fmtDay(a.start)}</h3>
+        <span className="p-ic"><Icon name="card" /></span><h3>پرداخت جلسه<br /><span className="small sand-text" style={{ fontWeight: 400 }}>{fmtDay(a.start)}</span></h3>
         <b className="sand-text">{fmtToman(a.feeRials)}</b>
       </div>
       <p className="small sand-text" style={{ margin: 0 }}>نوبت با پرداخت قطعی می‌شود.</p>
@@ -385,7 +385,7 @@ export function ClinicContact() {
         <div className="p-card-head"><span className="p-ic"><Icon name="phone" /></span><h3>شماره‌های اضطراری</h3></div>
         <p className="small muted" style={{ margin: 0 }}>اگر در خطر هستید یا به آسیب زدن به خود فکر می‌کنید، منتظر نمانید:</p>
         {EMERGENCY_RESOURCES.map((r) => (
-          <div key={r.phone} className="p-row"><div><b>{r.label}</b></div><a href={`tel:${r.phone}`}>{fa(Number(r.phone))}</a></div>
+          <div key={r.phone} className="p-row"><div><b>{r.label}</b></div><a href={`tel:${r.phone}`}>{r.phone.replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]!)}</a></div>
         ))}
       </div>
     </section>

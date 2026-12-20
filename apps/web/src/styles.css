@@ -307,7 +307,6 @@ tr.alert-critical td { color: var(--danger); font-weight: 600; }
 .p-progress i { display: block; height: 100%; background: var(--primary); border-radius: 999px; }
 .p-clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .p-kv { padding: 10px 0; border-top: 1px solid rgb(31 42 40 / .08); }
-.p-kv:first-of-type { border-top: 0; padding-top: 0; }
 .p-kv span { display: block; font-size: .8rem; color: var(--muted); }
 .p-kv b { font-weight: 500; }
 .p-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); min-height: 56px; }
@@ -338,3 +337,10 @@ tr.alert-critical td { color: var(--danger); font-weight: 600; }
 .patient .bubble.mine { box-shadow: none; }
 .with-icon { display: inline-flex; align-items: center; gap: 6px; }
 @media (prefers-reduced-motion: reduce) { .patient * { transition: none !important; } }
+.p-card-head + .p-kv { border-top: 0; padding-top: 0; }
+.patient a { color: var(--primary-strong); font-weight: 600; text-decoration: none; }
+.patient a:hover { text-decoration: underline; }
+.p-card-head + .p-goal { border-top: 0; padding-top: 2px; }
+.patient .bottom-nav { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.patient .bottom-nav button { padding: 4px 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.p-seg button { padding: 0 4px; white-space: nowrap; }
