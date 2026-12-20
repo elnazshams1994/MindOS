@@ -203,7 +203,9 @@ describe('recording', () => {
   it('is off unless the clinic allows it, and needs the patient consent and in-session acceptance', async () => {
     const f = await liveSession();
     const base = `/voice/sessions/${f.sessionId}/recording`;
-    expect((await api(t, f.th.s).post(`${base}/request`)).statusCode).toBe(403); // tenant flag off by default
+    // Tests share the clinic and run in file order; another file (ai.test) may leave the flag on, so start from "off".
+    await t.admin.query(`update clinic_settings set recording_enabled = false where tenant_id = $1`, [f.tenant]);
+    expect((await api(t, f.th.s).post(`${base}/request`)).statusCode).toBe(403); // flag off: no recording request
     await t.admin.query(`update clinic_settings set recording_enabled = true where tenant_id = $1`, [f.tenant]);
     expect((await api(t, f.p).post(`${base}/request`)).statusCode).toBe(403); // patient cannot ask
     expect((await api(t, f.th.s).post(`${base}/request`)).statusCode).toBe(200);
