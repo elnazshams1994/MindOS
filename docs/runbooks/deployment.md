@@ -8,11 +8,14 @@ The API refuses to start in `staging` / `production` unless all of these are set
 | `OBJECT_STORE=s3`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | MinIO on the internal network, versioning on, server-side encryption on |
 | `TURN_URLS`, `TURN_SECRET` | coturn on 443/TLS (plan §10, Iranian network conditions) |
 | `AI_ENGINE` | `none` or `selfhosted` with internal `STT_URL` / `LLM_URL` |
+| `MALWARE_SCANNER=clamd`, `CLAMD_HOST`, `CLAMD_PORT` | ClamAV daemon on the internal network, signatures updated daily (freshclam). Uploads are refused while it is down |
 | SMS provider | **Missing.** An adapter for the chosen Iranian SMS provider must be written (pilot blocker) |
 | Payment gateway | **Missing.** An adapter for the clinic's gateway (open decision #8) must be written (pilot blocker) |
 | `JWT_SECRET`, `OTP_PEPPER`, `BACKUP_KEY` | Generated for this environment only, stored in the secret manager |
 
-Vault and MinIO must be internal hosts (private IP, `*.internal`, or listed in `INTERNAL_HOSTS`); a public host is refused at start-up.
+Web server headers: CSP with `img-src 'self' blob:` and `media-src 'self' blob:` (attachment previews and recording playback use in-memory blob URLs), HSTS, `frame-ancestors 'none'`.
+
+Vault, MinIO and ClamAV must be internal hosts (private IP, `*.internal`, or listed in `INTERNAL_HOSTS`); a public host is refused at start-up.
 
 ## Before every release
 ```

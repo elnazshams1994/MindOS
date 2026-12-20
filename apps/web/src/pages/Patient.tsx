@@ -1,39 +1,57 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { Icon, type IconName } from '../components/Icon';
 import { download, request } from '../lib/api';
 import { fmtDateTime } from '../lib/format';
 import { navigate, usePath } from '../lib/router';
 import { useSession } from '../lib/session';
 import { consentText, decide, type ConsentState } from './Consent';
-import { PatientAppointments, PatientHome, TherapyRequestWizard } from './PatientCare';
+import {
+  ClinicContact, PatientAppointments, PatientHome, TherapistDirectory, TherapyRequestWizard, usePatientOverview, type PatientStage,
+} from './PatientCare';
 import { PatientMemory, PatientMessages } from './PatientClinical';
 import { VoiceRoom } from './VoiceRoom';
 
-const tabs = [
-  { path: '/', label: 'خانه', icon: '⌂' },
-  { path: '/appointments', label: 'نوبت‌ها', icon: '◷' },
-  { path: '/memory', label: 'حافظه درمان', icon: '❋' },
-  { path: '/messages', label: 'پیام‌ها', icon: '✉' },
-  { path: '/profile', label: 'پروفایل', icon: '☺' },
+interface Tab { path: string; label: string; icon: IconName }
+
+// The system picks the dashboard and its navigation from the patient's situation; the patient never chooses (panel brief).
+const startTabs: Tab[] = [
+  { path: '/', label: 'خانه', icon: 'home' },
+  { path: '/therapists', label: 'درمانگرها', icon: 'users' },
+  { path: '/appointments', label: 'رزرو', icon: 'calendar' },
+  { path: '/contact', label: 'تماس', icon: 'phone' },
+  { path: '/profile', label: 'پروفایل', icon: 'user' },
 ];
+const activeTabs: Tab[] = [
+  { path: '/', label: 'خانه', icon: 'home' },
+  { path: '/appointments', label: 'جلسات', icon: 'calendar' },
+  { path: '/memory', label: 'حافظه درمان', icon: 'book' },
+  { path: '/messages', label: 'پیام‌ها', icon: 'message' },
+  { path: '/profile', label: 'پروفایل', icon: 'user' },
+];
+const tabsFor = (stage: PatientStage) => (stage === 'active' ? activeTabs : startTabs);
 
 export function PatientShell() {
   const path = usePath();
+  const overview = usePatientOverview(path);
+  const tabs = overview ? tabsFor(overview.stage) : [];
   return (
-    <div className="shell">
+    <div className="shell patient">
       <main className="content">
         {path === '/profile' ? <Profile />
-          : path === '/' ? <PatientHome />
+          : path === '/' ? <PatientHome overview={overview} />
           : path === '/request' ? <TherapyRequestWizard />
           : path === '/appointments' ? <PatientAppointments />
+          : path === '/therapists' ? <TherapistDirectory />
+          : path === '/contact' ? <ClinicContact />
           : path === '/memory' ? <PatientMemory />
           : path === '/messages' ? <PatientMessages />
           : path.startsWith('/voice/') ? <VoiceRoom key={path} appointmentId={path.slice(7)} onExit={() => navigate('/appointments')} />
-          : <Soon title={tabs.find((t) => t.path === path)?.label ?? ''} />}
+          : <NotFound />}
       </main>
       <nav className="bottom-nav" aria-label="منوی اصلی">
         {tabs.map((t) => (
           <button key={t.path} className={path === t.path ? 'active' : ''} onClick={() => navigate(t.path)} aria-current={path === t.path ? 'page' : undefined}>
-            <span aria-hidden>{t.icon}</span>{t.label}
+            <span className="pill"><Icon name={t.icon} /></span>{t.label}
           </button>
         ))}
       </nav>
@@ -41,11 +59,11 @@ export function PatientShell() {
   );
 }
 
-function Soon({ title }: { title: string }) {
+function NotFound() {
   return (
     <section>
-      <h2>{title}</h2>
-      <div className="card soft"><p className="muted">این بخش در فازهای بعدی ساخته می‌شود.</p></div>
+      <h2>این صفحه پیدا نشد</h2>
+      <button className="primary" onClick={() => navigate('/')}>بازگشت به خانه</button>
     </section>
   );
 }

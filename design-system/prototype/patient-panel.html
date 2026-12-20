@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MindOS — پروتوتایپ پنل مراجع</title>
+<style>
+@font-face { font-family: Vazirmatn; font-weight: 400; src: url(fonts/vazirmatn-arabic-400-normal.woff2) format('woff2'); }
+@font-face { font-family: Vazirmatn; font-weight: 500; src: url(fonts/vazirmatn-arabic-500-normal.woff2) format('woff2'); }
+@font-face { font-family: Vazirmatn; font-weight: 600; src: url(fonts/vazirmatn-arabic-600-normal.woff2) format('woff2'); }
+@font-face { font-family: Vazirmatn; font-weight: 700; src: url(fonts/vazirmatn-arabic-700-normal.woff2) format('woff2'); }
+
+:root {
+  --bg: #F5F3EE; --surface: #FFFFFF; --sage-50: #EEF3F0; --sage-100: #DCE8E2;
+  --primary: #3F7D74; --primary-strong: #2F625B; --ink: #1F2A28; --muted: #55625F;
+  --line: #E3E1DA; --sand: #C9A66B; --sand-ink: #7A5C24; --sand-50: #FAF4E8; --danger: #A5473F;
+  --shadow: 0 1px 2px rgb(31 42 40 / .04), 0 4px 16px rgb(31 42 40 / .05);
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Vazirmatn, system-ui, sans-serif; color: var(--ink); background: #E9E6DE; line-height: 1.85; }
+button { font: inherit; cursor: pointer; border: 0; }
+:focus-visible { outline: 3px solid #9CC9BF; outline-offset: 2px; }
+svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+svg.i.sm { width: 18px; height: 18px; }
+.flip { transform: scaleX(1); } /* chevron-left already points "forward" in RTL */
+
+/* ---------- presentation board ---------- */
+.board-head { max-width: 1400px; margin: 0 auto; padding: 32px 24px 8px; }
+.board-head h1 { margin: 0; font-size: 24px; }
+.board-head p { margin: 4px 0 0; color: var(--muted); }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.sw { display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 999px; padding: 4px 12px 4px 4px; font-size: 13px; }
+.sw i { width: 24px; height: 24px; border-radius: 50%; display: block; border: 1px solid rgb(0 0 0 / .06); }
+.board { display: flex; flex-wrap: wrap; gap: 40px 32px; justify-content: center; padding: 24px 24px 64px; max-width: 1400px; margin: 0 auto; }
+.frame-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.frame-label { font-size: 14px; font-weight: 600; color: var(--ink); text-align: center; }
+.frame-label small { display: block; font-weight: 400; color: var(--muted); }
+.phone { width: 390px; height: 844px; border-radius: 44px; background: var(--bg); box-shadow: 0 0 0 10px #1F2A28, 0 24px 60px rgb(0 0 0 / .25);
+  position: relative; overflow: hidden; display: flex; flex-direction: column; }
+.status { height: 44px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 28px; font-size: 13px; font-weight: 600; direction: ltr; }
+.screen { flex: 1; overflow-y: auto; padding: 4px 20px 96px; scrollbar-width: none; }
+.screen::-webkit-scrollbar { display: none; }
+
+/* ---------- app components ---------- */
+.top { display: flex; align-items: center; justify-content: space-between; padding: 8px 0 16px; }
+.hello { font-size: 14px; color: var(--muted); margin: 0; }
+.hello b { display: block; font-size: 22px; color: var(--ink); font-weight: 700; line-height: 1.5; }
+.icon-btn { width: 48px; height: 48px; border-radius: 50%; background: var(--surface); color: var(--ink); display: grid; place-items: center; box-shadow: var(--shadow); position: relative; }
+.icon-btn .dot { position: absolute; top: 12px; inset-inline-end: 13px; width: 8px; height: 8px; border-radius: 50%; background: var(--sand); box-shadow: 0 0 0 2px #fff; }
+
+.card { background: var(--surface); border-radius: 20px; padding: 18px; box-shadow: var(--shadow); margin-bottom: 14px; }
+.card.sage { background: var(--sage-50); box-shadow: none; }
+.card.sand { background: var(--sand-50); box-shadow: none; }
+.card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.card-head h3 { margin: 0; font-size: 17px; font-weight: 600; flex: 1; }
+.card-head .ic { width: 40px; height: 40px; border-radius: 12px; background: var(--sage-50); color: var(--primary); display: grid; place-items: center; }
+.card.sage .card-head .ic { background: #fff; }
+.card.sand .card-head .ic { background: #fff; color: var(--sand-ink); }
+.more { display: inline-flex; align-items: center; gap: 2px; color: var(--primary-strong); font-size: 14px; font-weight: 500; background: none; min-height: 44px; padding: 0 4px; }
+.card p { margin: 0; }
+.muted { color: var(--muted); }
+.small { font-size: 14px; }
+
+.hero { background: linear-gradient(160deg, #E4EEE9 0%, #EEF3F0 60%, #F3F1EA 100%); border-radius: 24px; padding: 22px; margin-bottom: 14px; position: relative; overflow: hidden; }
+.hero::after { content: ''; position: absolute; inset-inline-start: -40px; bottom: -60px; width: 180px; height: 180px; border-radius: 50%; background: rgb(255 255 255 / .45); }
+.hero > * { position: relative; z-index: 1; }
+.hero h2 { margin: 0 0 4px; font-size: 20px; font-weight: 700; line-height: 1.55; }
+.eyebrow { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--primary-strong); background: rgb(255 255 255 / .7); border-radius: 999px; padding: 2px 10px; margin-bottom: 10px; }
+
+.btn { min-height: 52px; border-radius: 14px; padding: 0 20px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; font-size: 16px; transition: background-color .2s ease-out; }
+.btn.primary { background: var(--primary); color: #fff; }
+.btn.primary:hover { background: var(--primary-strong); }
+.btn.ghost { background: rgb(255 255 255 / .8); color: var(--primary-strong); }
+.btn.block { width: 100%; }
+.btn-row { display: flex; gap: 8px; margin-top: 16px; }
+.btn-row .btn { flex: 1; }
+
+.privacy { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); margin-top: 10px; }
+.privacy svg { width: 15px; height: 15px; }
+
+.section-title { display: flex; align-items: center; justify-content: space-between; margin: 22px 0 10px; }
+.section-title h3 { margin: 0; font-size: 17px; font-weight: 600; }
+
+.hscroll { display: flex; gap: 12px; overflow-x: auto; margin: 0 -20px; padding: 2px 20px 8px; scrollbar-width: none; }
+.hscroll::-webkit-scrollbar { display: none; }
+.therapist { flex: none; width: 200px; background: var(--surface); border-radius: 20px; padding: 16px; box-shadow: var(--shadow); }
+.avatar { width: 56px; height: 56px; border-radius: 18px; display: grid; place-items: center; font-weight: 700; font-size: 18px; color: #fff; }
+.a1 { background: linear-gradient(135deg, #6E9E93, #3F7D74); } .a2 { background: linear-gradient(135deg, #D2B482, #B08A4E); } .a3 { background: linear-gradient(135deg, #8FA9B8, #5D7C8E); }
+.therapist h4 { margin: 10px 0 0; font-size: 16px; font-weight: 600; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.tag { font-size: 12px; background: var(--sage-50); color: var(--primary-strong); border-radius: 999px; padding: 2px 10px; }
+.days { font-size: 13px; color: var(--muted); margin-top: 8px; display: flex; align-items: center; gap: 4px; }
+
+.row-item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); min-height: 56px; }
+.row-item:first-of-type { border-top: 0; }
+.row-item .ic { width: 36px; height: 36px; border-radius: 10px; background: var(--sage-50); color: var(--primary); display: grid; place-items: center; }
+.row-item .txt { flex: 1; }
+.row-item .txt b { display: block; font-weight: 500; font-size: 15px; }
+.row-item .txt span { font-size: 13px; color: var(--muted); }
+
+.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.fact { background: rgb(255 255 255 / .75); border-radius: 14px; padding: 10px 12px; display: flex; gap: 8px; align-items: center; }
+.fact svg { color: var(--primary); }
+.fact span { font-size: 12px; color: var(--muted); display: block; line-height: 1.4; }
+.fact b { font-size: 14px; font-weight: 600; display: block; line-height: 1.5; }
+
+.countdown { display: flex; gap: 8px; margin: 14px 0 4px; }
+.cd { flex: 1; background: #fff; border-radius: 16px; text-align: center; padding: 10px 0 6px; }
+.cd b { display: block; font-size: 26px; font-weight: 700; line-height: 1.3; color: var(--primary-strong); }
+.cd span { font-size: 12px; color: var(--muted); }
+
+.check { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); min-height: 56px; }
+.check:first-of-type { border-top: 0; }
+.tick { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--line); color: transparent; flex: none; }
+.tick.done { background: var(--primary); border-color: var(--primary); color: #fff; }
+.tick svg { width: 16px; height: 16px; stroke-width: 2.5; }
+.check .txt { flex: 1; }
+.check .txt b { font-weight: 500; font-size: 15px; display: block; }
+.check .txt span { font-size: 13px; color: var(--muted); }
+.check.is-done .txt b { color: var(--muted); }
+.progress { height: 8px; border-radius: 999px; background: var(--sage-100); overflow: hidden; margin: 6px 0 4px; }
+.progress i { display: block; height: 100%; background: var(--primary); border-radius: 999px; }
+
+.chip { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; border-radius: 999px; padding: 2px 10px; font-weight: 500; }
+.chip.wait { background: var(--sand-50); color: var(--sand-ink); }
+.chip.ok { background: var(--sage-50); color: var(--primary-strong); }
+.chip svg { width: 14px; height: 14px; }
+
+.quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+.q { background: var(--surface); border-radius: 18px; box-shadow: var(--shadow); padding: 12px 4px 8px; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink); min-height: 84px; }
+.q .ic { width: 40px; height: 40px; border-radius: 12px; background: var(--sage-50); color: var(--primary); display: grid; place-items: center; }
+
+.badge-num { min-width: 26px; height: 26px; border-radius: 999px; background: var(--primary); color: #fff; font-size: 13px; font-weight: 600; display: grid; place-items: center; padding: 0 8px; }
+
+/* bottom nav */
+.nav { position: absolute; bottom: 0; inset-inline: 0; height: 84px; background: rgb(255 255 255 / .96); backdrop-filter: blur(8px); border-top: 1px solid var(--line);
+  display: grid; grid-template-columns: repeat(5, 1fr); padding: 6px 4px 18px; z-index: 20; }
+.nav button { background: none; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11.5px; font-weight: 500; color: var(--muted); }
+.nav .pill { width: 56px; height: 32px; border-radius: 999px; display: grid; place-items: center; transition: background-color .2s; }
+.nav button[aria-current="page"] { color: var(--primary-strong); font-weight: 600; }
+.nav button[aria-current="page"] .pill { background: var(--sage-100); }
+
+/* welcome */
+.welcome { flex: 1; display: flex; flex-direction: column; padding: 24px 28px 40px; background: linear-gradient(180deg, #F5F3EE 0%, #E7EFEA 100%); }
+.mark { width: 64px; height: 64px; border-radius: 20px; background: var(--primary); color: #fff; display: grid; place-items: center; }
+.mark svg { width: 34px; height: 34px; }
+.art { flex: 1; display: grid; place-items: center; }
+.welcome h1 { font-size: 26px; line-height: 1.55; margin: 0 0 8px; font-weight: 700; }
+.welcome p.lead { margin: 0 0 24px; color: var(--muted); font-size: 16px; }
+.promise { display: grid; gap: 10px; margin-bottom: 28px; }
+.promise div { display: flex; gap: 10px; align-items: center; font-size: 15px; }
+.promise svg { color: var(--primary); }
+
+/* memory */
+.goal { padding: 12px 0; border-top: 1px solid var(--line); }
+.goal:first-of-type { border-top: 0; padding-top: 4px; }
+.goal .head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.goal b { font-weight: 500; font-size: 15px; }
+.goal small { font-size: 12px; color: var(--muted); }
+.timeline { position: relative; padding-inline-start: 26px; }
+.timeline::before { content: ''; position: absolute; inset-inline-start: 8px; top: 8px; bottom: 8px; width: 2px; background: var(--line); border-radius: 2px; }
+.tl { position: relative; padding-bottom: 18px; }
+.tl::before { content: ''; position: absolute; inset-inline-start: -23px; top: 9px; width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 3px solid var(--sand); }
+.tl.now::before { border-color: var(--primary); background: var(--primary); }
+.tl .date { font-size: 13px; color: var(--muted); }
+.tl h4 { margin: 0; font-size: 16px; font-weight: 600; }
+.tl p { margin: 4px 0 0; font-size: 15px; }
+.approved { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--primary-strong); margin-top: 6px; }
+.approved svg { width: 14px; height: 14px; }
+.seg { display: flex; background: #fff; border-radius: 14px; padding: 4px; gap: 4px; margin-bottom: 14px; box-shadow: var(--shadow); }
+.seg button { flex: 1; min-height: 44px; border-radius: 10px; background: none; color: var(--muted); font-size: 14px; font-weight: 500; }
+.seg button[aria-pressed="true"] { background: var(--sage-100); color: var(--primary-strong); font-weight: 600; }
+.page-title { margin: 8px 0 4px; font-size: 22px; font-weight: 700; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (max-width: 440px) {
+  body { background: var(--bg); }
+  .board { padding: 0; gap: 0; }
+  .phone { width: 100%; border-radius: 0; box-shadow: none; height: 100dvh; }
+  .frame-label { padding-top: 24px; }
+}
+</style>
+</head>
+<body>
+
+<!-- Lucide icons (ISC licence), 24×24, stroke-based -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="home" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></symbol>
+    <symbol id="calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></symbol>
+    <symbol id="users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="phone" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></symbol>
+    <symbol id="user" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+    <symbol id="book" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></symbol>
+    <symbol id="message" viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></symbol>
+    <symbol id="lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+    <symbol id="shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
+    <symbol id="video" viewBox="0 0 24 24"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></symbol>
+    <symbol id="pin" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+    <symbol id="chev" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></symbol>
+    <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></symbol>
+    <symbol id="clipboard" viewBox="0 0 24 24"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></symbol>
+    <symbol id="card" viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></symbol>
+    <symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
+    <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></symbol>
+    <symbol id="building" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></symbol>
+    <symbol id="bell" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></symbol>
+    <symbol id="leaf" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></symbol>
+    <symbol id="pen" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+  </defs>
+</svg>
+
+<header class="board-head">
+  <h1>پنل مراجع MindOS — پیش‌نمایش طراحی</h1>
+  <p>بر اساس «اصول طراحی پنل مراجع» و Design System تولیدشده با UI/UX Pro Max. سه داشبورد را سیستم خودکار انتخاب می‌کند؛ مراجع هیچ‌وقت وضعیتش را انتخاب نمی‌کند.</p>
+  <div class="swatches" aria-label="پالت رنگ">
+    <span class="sw"><i style="background:#3F7D74"></i>Primary #3F7D74</span>
+    <span class="sw"><i style="background:#F5F3EE"></i>Paper #F5F3EE</span>
+    <span class="sw"><i style="background:#EEF3F0"></i>Sage 50 #EEF3F0</span>
+    <span class="sw"><i style="background:#C9A66B"></i>Sand #C9A66B</span>
+    <span class="sw"><i style="background:#1F2A28"></i>Ink #1F2A28</span>
+    <span class="sw"><i style="background:#55625F"></i>Muted #55625F</span>
+  </div>
+</header>
+
+<main class="board">
+
+<!-- ============ 1. WELCOME ============ -->
+<section class="frame-wrap" aria-label="صفحه خوش‌آمدگویی">
+  <div class="frame-label">۱ · خوش‌آمدگویی<small>Welcome Screen</small></div>
+  <div class="phone">
+    <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+    <div class="welcome">
+      <div class="mark"><svg class="i"><use href="#leaf"/></svg></div>
+      <div class="art" aria-hidden="true">
+        <svg viewBox="0 0 280 220" width="280" height="220">
+          <circle cx="140" cy="110" r="96" fill="#DCE8E2"/>
+          <circle cx="140" cy="110" r="64" fill="#EEF3F0"/>
+          <path d="M92 150c20-46 76-46 96 0" fill="none" stroke="#3F7D74" stroke-width="3" stroke-linecap="round"/>
+          <circle cx="140" cy="88" r="20" fill="#3F7D74"/>
+          <path d="M196 64c10-16 30-18 40-14-2 14-16 28-40 14Z" fill="#C9A66B"/>
+          <path d="M70 168c-12-10-14-28-8-36 12 4 20 18 8 36Z" fill="#8FB3A8"/>
+          <rect x="120" y="150" width="40" height="30" rx="8" fill="#fff" stroke="#3F7D74" stroke-width="3"/>
+          <path d="M128 150v-8a12 12 0 0 1 24 0v8" fill="none" stroke="#3F7D74" stroke-width="3"/>
+        </svg>
+      </div>
+      <h1>فضای امن و شخصی<br>برای مسیر درمان شما</h1>
+      <p class="lead">از اولین جلسه تا پایان درمان، همه‌چیز آرام و منظم در کنار شماست.</p>
+      <div class="promise">
+        <div><svg class="i sm"><use href="#lock"/></svg>اطلاعات درمانی فقط متعلق به شماست</div>
+        <div><svg class="i sm"><use href="#shield"/></svg>ضبط جلسه فقط با رضایت شما</div>
+      </div>
+      <button class="btn primary block">ورود یا ثبت‌نام با شماره موبایل</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 2. NEW PATIENT ============ -->
+<section class="frame-wrap" aria-label="داشبورد مراجع جدید">
+  <div class="frame-label">۲ · داشبورد مراجع جدید<small>New Patient — هنوز جلسه‌ای رزرو نشده</small></div>
+  <div class="phone">
+    <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+    <div class="screen">
+      <div class="top">
+        <p class="hello">خوش آمدید<b>سارا جان، سلام</b></p>
+        <button class="icon-btn" aria-label="اعلان‌ها"><svg class="i"><use href="#bell"/></svg></button>
+      </div>
+
+      <div class="hero">
+        <span class="eyebrow"><svg class="i sm"><use href="#leaf"/></svg>قدم اول</span>
+        <h2>آماده‌اید مسیر درمان را شروع کنید؟</h2>
+        <p class="muted small">اولین جلسه را رزرو کنید. هر زمان خواستید می‌توانید آن را تغییر دهید.</p>
+        <div class="btn-row"><button class="btn primary"><svg class="i sm"><use href="#plus"/></svg>رزرو اولین جلسه</button></div>
+      </div>
+
+      <div class="card sand">
+        <div class="card-head"><span class="ic"><svg class="i"><use href="#help"/></svg></span><h3>نمی‌دانید کدام درمانگر مناسب شماست؟</h3></div>
+        <p class="small muted">به ۴ سؤال کوتاه پاسخ دهید تا درمانگرهای مناسب را پیشنهاد کنیم.</p>
+        <button class="more" style="margin-top:4px">شروع راهنما<svg class="i sm"><use href="#chev"/></svg></button>
+      </div>
+
+      <div class="section-title"><h3>درمانگران کلینیک</h3><button class="more">همه<svg class="i sm"><use href="#chev"/></svg></button></div>
+      <div class="hscroll">
+        <article class="therapist">
+          <div class="avatar a1">م‌ر</div>
+          <h4>دکتر مریم رضایی</h4>
+          <p class="small muted" style="margin:0">روان‌شناس بالینی</p>
+          <div class="tags"><span class="tag">اضطراب</span><span class="tag">افسردگی</span></div>
+          <div class="days"><svg class="i sm"><use href="#calendar"/></svg>شنبه، دوشنبه، چهارشنبه</div>
+        </article>
+        <article class="therapist">
+          <div class="avatar a2">ع‌ک</div>
+          <h4>علی کریمی</h4>
+          <p class="small muted" style="margin:0">مشاور خانواده</p>
+          <div class="tags"><span class="tag">زوج‌درمانی</span><span class="tag">نوجوان</span></div>
+          <div class="days"><svg class="i sm"><use href="#calendar"/></svg>یکشنبه، سه‌شنبه</div>
+        </article>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><span class="ic"><svg class="i"><use href="#building"/></svg></span><h3>درباره کلینیک</h3><button class="more" aria-label="درباره کلینیک"><svg class="i sm"><use href="#chev"/></svg></button></div>
+        <p class="small muted">خدمات، روش کار و پاسخ سؤالات متداول</p>
+      </div>
+      <div class="card">
+        <div class="card-head"><span class="ic"><svg class="i"><use href="#phone"/></svg></span><h3>ارتباط با کلینیک</h3></div>
+        <div class="row-item"><span class="ic"><svg class="i sm"><use href="#phone"/></svg></span><div class="txt"><b>۰۲۱-۸۸۰۰ ۱۲۳۴</b><span>شنبه تا پنج‌شنبه، ۹ تا ۲۰</span></div></div>
+        <div class="row-item"><span class="ic"><svg class="i sm"><use href="#pin"/></svg></span><div class="txt"><b>تهران، خیابان ولیعصر</b><span>مشاهده روی نقشه</span></div></div>
+      </div>
+    </div>
+    <nav class="nav" aria-label="منوی اصلی">
+      <button aria-current="page"><span class="pill"><svg class="i"><use href="#home"/></svg></span>خانه</button>
+      <button><span class="pill"><svg class="i"><use href="#users"/></svg></span>درمانگرها</button>
+      <button><span class="pill"><svg class="i"><use href="#calendar"/></svg></span>رزرو</button>
+      <button><span class="pill"><svg class="i"><use href="#phone"/></svg></span>تماس</button>
+      <button><span class="pill"><svg class="i"><use href="#user"/></svg></span>پروفایل</button>
+    </nav>
+  </div>
+</section>
+
+<!-- ============ 3. PENDING FIRST SESSION ============ -->
+<section class="frame-wrap" aria-label="داشبورد در انتظار اولین جلسه">
+  <div class="frame-label">۳ · در انتظار اولین جلسه<small>Pending First Session — آماده‌سازی</small></div>
+  <div class="phone">
+    <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+    <div class="screen">
+      <div class="top">
+        <p class="hello">به‌زودی می‌بینیمتان<b>سارا جان، سلام</b></p>
+        <button class="icon-btn" aria-label="اعلان‌ها"><svg class="i"><use href="#bell"/></svg><span class="dot"></span></button>
+      </div>
+
+      <div class="hero">
+        <span class="eyebrow"><svg class="i sm"><use href="#clock"/></svg>تا اولین جلسه</span>
+        <div class="countdown" role="timer" aria-label="۲ روز و ۵ ساعت و ۳۰ دقیقه مانده">
+          <div class="cd"><b>۲</b><span>روز</span></div>
+          <div class="cd"><b>۵</b><span>ساعت</span></div>
+          <div class="cd"><b>۳۰</b><span>دقیقه</span></div>
+        </div>
+        <div class="facts">
+          <div class="fact"><svg class="i sm"><use href="#calendar"/></svg><div><span>تاریخ</span><b>دوشنبه ۳ دی</b></div></div>
+          <div class="fact"><svg class="i sm"><use href="#clock"/></svg><div><span>ساعت</span><b>۱۷:۰۰</b></div></div>
+          <div class="fact"><svg class="i sm"><use href="#video"/></svg><div><span>نوع جلسه</span><b>آنلاین</b></div></div>
+          <div class="fact"><svg class="i sm"><use href="#user"/></svg><div><span>درمانگر</span><b>دکتر رضایی</b></div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><span class="ic"><svg class="i"><use href="#clipboard"/></svg></span><h3>قبل از جلسه</h3><span class="chip wait">۱ از ۳</span></div>
+        <div class="progress" role="progressbar" aria-valuenow="1" aria-valuemin="0" aria-valuemax="3" aria-label="پیشرفت فرم‌ها"><i style="width:33%"></i></div>
+        <div class="check is-done"><span class="tick done"><svg class="i"><use href="#check"/></svg></span><div class="txt"><b>رضایت‌نامه</b><span>تکمیل شد</span></div></div>
+        <div class="check"><span class="tick"><svg class="i"><use href="#check"/></svg></span><div class="txt"><b>فرم اولیه</b><span>حدود ۵ دقیقه</span></div><button class="more" aria-label="تکمیل فرم اولیه"><svg class="i sm"><use href="#chev"/></svg></button></div>
+        <div class="check"><span class="tick"><svg class="i"><use href="#check"/></svg></span><div class="txt"><b>پرسش‌نامه</b><span>حدود ۸ دقیقه</span></div><button class="more" aria-label="تکمیل پرسش‌نامه"><svg class="i sm"><use href="#chev"/></svg></button></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><div class="avatar a1" style="width:48px;height:48px;border-radius:16px;font-size:16px">م‌ر</div><h3>دکتر مریم رضایی<br><span class="small muted" style="font-weight:400">روان‌شناس بالینی · اضطراب و افسردگی</span></h3></div>
+      </div>
+
+      <div class="card sand">
+        <div class="card-head"><span class="ic"><svg class="i"><use href="#info"/></svg></span><h3>قوانین لغو و تغییر زمان</h3></div>
+        <p class="small" style="color:var(--sand-ink)">لغو یا تغییر زمان تا ۲۴ ساعت قبل از جلسه رایگان است. پس از آن، ۵۰٪ هزینه جلسه دریافت می‌شود.</p>
+        <button class="more" style="color:var(--sand-ink)">تغییر زمان جلسه<svg class="i sm"><use href="#chev"/></svg></button>
+      </div>
+    </div>
+    <nav class="nav" aria-label="منوی اصلی">
+      <button aria-current="page"><span class="pill"><svg class="i"><use href="#home"/></svg></span>خانه</button>
+      <button><span class="pill"><svg class="i"><use href="#users"/></svg></span>درمانگرها</button>
+      <button><span class="pill"><svg class="i"><use href="#calendar"/></svg></span>رزرو</button>
+      <button><span class="pill"><svg class="i"><use href="#phone"/></svg></span>تماس</button>
+      <button><span class="pill"><svg class="i"><use href="#user"/></svg></span>پروفایل</button>
+    </nav>
+  </div>
+</section>
+
+<!-- ============ 4. ACTIVE PATIENT ============ -->
+<section class="frame-wrap" aria-label="داشبورد مراجع فعال">
+  <div class="frame-label">۴ · داشبورد مراجع فعال<small>Active Patient — مدیریت مسیر درمان</small></div>
+  <div class="phone">
+    <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+    <div class="screen">
+      <div class="top">
+        <p class="hello">جلسه ششم در راه است<b>سارا جان، سلام</b></p>
+        <button class="icon-btn" aria-label="اعلان‌ها، ۲ مورد جدید"><svg class="i"><use href="#bell"/></svg><span class="dot"></span></button>
+      </div>
+
+      <div class="hero">
+        <span class="eyebrow"><svg class="i sm"><use href="#calendar"/></svg>جلسه بعدی</span>
+        <h2>دوشنبه ۱۰ دی، ساعت ۱۷:۰۰</h2>
+        <p class="muted small">با دکتر مریم رضایی · آنلاین</p>
+        <div class="btn-row"><button class="btn primary">جزئیات جلسه</button><button class="btn ghost">تغییر زمان</button></div>
+      </div>
+
+      <div class="quick" role="group" aria-label="دسترسی سریع">
+        <button class="q"><span class="ic"><svg class="i"><use href="#plus"/></svg></span>رزرو جلسه</button>
+        <button class="q"><span class="ic"><svg class="i"><use href="#book"/></svg></span>حافظه درمان</button>
+        <button class="q"><span class="ic"><svg class="i"><use href="#card"/></svg></span>پرداخت</button>
+        <button class="q"><span class="ic"><svg class="i"><use href="#user"/></svg></span>پروفایل</button>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><span class="ic"><svg class="i"><use href="#pen"/></svg></span><h3>تمرین فعال</h3><span class="chip wait"><svg class="i"><use href="#clock"/></svg>۳ روز مانده</span></div>
+        <p style="font-weight:500">ثبت افکار خودکار در موقعیت‌های اضطراب‌زا</p>
+        <div class="progress" aria-label="۲ از ۵ روز انجام شده"><i style="width:40%"></i></div>
+        <p class="small muted">۲ از ۵ روز انجام شده</p>
+        <button class="more">ادامه تمرین<svg class="i sm"><use href="#chev"/></svg></button>
+      </div>
+
+      <div class="card sage">
+        <div class="card-head"><span class="ic"><svg class="i"><use href="#book"/></svg></span><h3>حافظه درمان</h3></div>
+        <div class="row-item" style="border:0;padding-top:0"><div class="txt"><span>هدف فعلی</span><b>کاهش اضطراب در جمع‌های کاری</b></div></div>
+        <div class="row-item"><div class="txt"><span>آخرین جلسه · ۲۶ آذر</span><b>شناخت الگوی «فاجعه‌سازی» و تمرین تنفس</b></div></div>
+        <button class="btn primary block" style="margin-top:8px">مشاهده حافظه درمان</button>
+        <p class="privacy"><svg class="i"><use href="#lock"/></svg>فقط شما و درمانگرتان می‌بینید</p>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><span class="ic"><svg class="i"><use href="#message"/></svg></span><h3>پیام‌ها</h3><span class="badge-num" aria-label="۲ پیام جدید">۲</span></div>
+        <p class="small muted">بازخورد درمانگر روی تمرین شما · اطلاعیه کلینیک</p>
+      </div>
+
+      <div class="card sand">
+        <div class="card-head"><span class="ic"><svg class="i"><use href="#card"/></svg></span><h3>فاکتور جلسه پنجم</h3><b style="color:var(--sand-ink)">۸۵۰٬۰۰۰ تومان</b></div>
+        <button class="more" style="color:var(--sand-ink)">پرداخت<svg class="i sm"><use href="#chev"/></svg></button>
+      </div>
+    </div>
+    <nav class="nav" aria-label="منوی اصلی">
+      <button aria-current="page"><span class="pill"><svg class="i"><use href="#home"/></svg></span>خانه</button>
+      <button><span class="pill"><svg class="i"><use href="#calendar"/></svg></span>جلسات</button>
+      <button><span class="pill"><svg class="i"><use href="#book"/></svg></span>حافظه درمان</button>
+      <button><span class="pill"><svg class="i"><use href="#message"/></svg></span>پیام‌ها</button>
+      <button><span class="pill"><svg class="i"><use href="#user"/></svg></span>پروفایل</button>
+    </nav>
+  </div>
+</section>
+
+<!-- ============ 5. THERAPY MEMORY ============ -->
+<section class="frame-wrap" aria-label="حافظه درمان">
+  <div class="frame-label">۵ · حافظه درمان<small>Therapy Memory — هسته اصلی محصول</small></div>
+  <div class="phone">
+    <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+    <div class="screen">
+      <h2 class="page-title">حافظه درمان</h2>
+      <p class="privacy" style="margin:0 0 14px"><svg class="i"><use href="#lock"/></svg>درمانگرتان تعیین می‌کند چه بخش‌هایی اینجا نمایش داده شود</p>
+
+      <div class="seg" role="group" aria-label="نمایش">
+        <button aria-pressed="true">مسیر</button><button aria-pressed="false">اهداف</button><button aria-pressed="false">تمرین‌ها</button>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><span class="ic"><svg class="i"><use href="#target"/></svg></span><h3>اهداف درمان</h3></div>
+        <div class="goal">
+          <div class="head"><b>کاهش اضطراب در جمع‌های کاری</b><small>میان‌مدت</small></div>
+          <div class="progress" aria-label="پیشرفت ۶۰٪"><i style="width:60%"></i></div>
+        </div>
+        <div class="goal">
+          <div class="head"><b>خواب منظم، هفت ساعت</b><small>کوتاه‌مدت</small></div>
+          <div class="progress" aria-label="پیشرفت ۸۵٪"><i style="width:85%"></i></div>
+        </div>
+      </div>
+
+      <div class="section-title"><h3>مسیر درمان</h3><span class="small muted">۵ جلسه</span></div>
+      <div class="timeline">
+        <div class="tl now">
+          <span class="date">پیش رو · ۱۰ دی</span>
+          <h4>جلسه ششم</h4>
+          <p class="muted">آنلاین با دکتر رضایی</p>
+        </div>
+        <div class="tl">
+          <span class="date">۲۶ آذر · جلسه پنجم</span>
+          <h4>شناخت الگوی «فاجعه‌سازی»</h4>
+          <p>با هم دیدیم که در جلسات کاری، ذهن سریع به بدترین نتیجه می‌رود. تمرین تنفس ۴-۷-۸ را شروع کردیم.</p>
+          <span class="approved"><svg class="i"><use href="#shield"/></svg>تأییدشده توسط درمانگر</span>
+        </div>
+        <div class="tl">
+          <span class="date">۱۹ آذر · جلسه چهارم</span>
+          <h4>مرور هفته و موقعیت‌های دشوار</h4>
+          <p>سه موقعیت اضطراب‌زا ثبت شد؛ در دو مورد توانستی پیش از واکنش مکث کنی.</p>
+          <span class="approved"><svg class="i"><use href="#shield"/></svg>تأییدشده توسط درمانگر</span>
+        </div>
+      </div>
+    </div>
+    <nav class="nav" aria-label="منوی اصلی">
+      <button><span class="pill"><svg class="i"><use href="#home"/></svg></span>خانه</button>
+      <button><span class="pill"><svg class="i"><use href="#calendar"/></svg></span>جلسات</button>
+      <button aria-current="page"><span class="pill"><svg class="i"><use href="#book"/></svg></span>حافظه درمان</button>
+      <button><span class="pill"><svg class="i"><use href="#message"/></svg></span>پیام‌ها</button>
+      <button><span class="pill"><svg class="i"><use href="#user"/></svg></span>پروفایل</button>
+    </nav>
+  </div>
+</section>
+
+</main>
+</body>
+</html>

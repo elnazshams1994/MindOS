@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { measureLabel, ProgressChart, type ProgressPoint } from '../components/ProgressChart';
+import { AttachButton, AttachmentList, type Attachment } from '../components/Attachments';
+import { Icon } from '../components/Icon';
 import { request } from '../lib/api';
 import { fmtDateTime, fmtDay } from '../lib/format';
 import { navigate } from '../lib/router';
@@ -8,10 +10,11 @@ interface CareCase { id: string; careStatus: string; therapistName: string | nul
 export interface Homework {
   id: string; kind: 'text' | 'checklist'; status: string; title: string; instructions: string | null; checklist: string[];
   progress: boolean[]; response: string | null; feedback: string | null; dueAt: string | null; submittedAt: string | null; lateSubmission: boolean;
+  attachments?: Attachment[];
 }
 interface Goal { id: string; horizon: string; status: string; title: string }
 interface MyCare { id: string; careStatus: string; memory: { id: string; content: string; sessionStart: string }[]; goals: Goal[]; homework: Homework[]; progress: ProgressPoint[] }
-export interface Message { id: string; senderRole: 'patient' | 'therapist'; body: string | null; createdAt: string; readAt: string | null; crisisFlag?: boolean }
+export interface Message { id: string; senderRole: 'patient' | 'therapist'; body: string | null; createdAt: string; readAt: string | null; crisisFlag?: boolean; attachments?: Attachment[] }
 interface Resource { label: string; phone: string }
 
 export const horizonLabel: Record<string, string> = { short: 'کوتاه‌مدت', medium: 'میان‌مدت', long: 'بلندمدت' };
@@ -45,7 +48,12 @@ function CasePicker({ cases, value, onChange }: { cases: CareCase[]; value: stri
 }
 
 // =============================================================================================
+const memoryTabs = [['path', 'مسیر'], ['goals', 'اهداف'], ['homework', 'تمرین‌ها'], ['mood', 'ثبت حال'], ['notes', 'یادداشت من']] as const;
+type MemoryTab = typeof memoryTabs[number][0];
+const fa = (n: number) => new Intl.NumberFormat('fa-IR').format(n);
+
 export function PatientMemory() {
+  const [tab, setTab] = useState<MemoryTab>('path');
   const cases = useMyCases();
   const [caseId, setCaseId] = useState<string | null>(null);
   const [data, setData] = useState<MyCare | null>(null);
@@ -55,43 +63,70 @@ export function PatientMemory() {
   useEffect(() => { load().catch((e) => setError(e.message)); }, [load]);
 
   if (cases === null) return null;
+  const memory = data ? [...data.memory].sort((a, b) => b.sessionStart.localeCompare(a.sessionStart)) : [];
+  const openHomework = data?.homework.filter((h) => h.status === 'assigned' || h.status === 'in_progress').length ?? 0;
   return (
     <section>
-      <h2>حافظه درمان</h2>
-      {cases.length === 0 ? <NoCare /> : (
+      <h2 style={{ marginBottom: 4 }}>حافظه درمان</h2>
+      <p className="p-privacy" style={{ margin: '0 0 14px' }}><Icon name="lock" size={15} />درمانگرتان تعیین می‌کند چه بخش‌هایی اینجا نمایش داده شود</p>
+      <div className="p-seg" role="group" aria-label="بخش‌های حافظه درمان">
+        {memoryTabs.map(([k, v]) => (
+          <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)}>{v}{k === 'homework' && openHomework > 0 ? ` (${fa(openHomework)})` : ''}</button>
+        ))}
+      </div>
+      {tab === 'notes' ? <PrivateNotes /> : cases.length === 0 ? <NoCare /> : (
         <>
           <CasePicker cases={cases} value={id!} onChange={setCaseId} />
           {error && <p className="error" role="alert">{error}</p>}
-          {data && (
+          {data && tab === 'path' && (
             <>
-              <h3>از جلسه‌ها</h3>
-              {data.memory.length === 0 && <p className="muted">نکته‌هایی که درمانگرتان بعد از هر جلسه با شما به اشتراک بگذارد اینجا می‌آید.</p>}
-              {data.memory.map((m) => (
-                <article key={m.id} className="card">
-                  <p className="small muted">{fmtDay(m.sessionStart)}</p>
-                  <p className="pre">{m.content}</p>
-                </article>
-              ))}
-
-              <h3>اهداف</h3>
-              {data.goals.length === 0 && <p className="muted">هنوز هدفی ثبت نشده است.</p>}
-              {data.goals.map((g) => (
-                <div key={g.id} className="card soft row between">
-                  <span>{g.title}</span><span className="small muted">{horizonLabel[g.horizon]} · {goalStatusLabel[g.status]}</span>
+              {data.goals.some((g) => g.status === 'active') && (
+                <div className="card">
+                  <div className="p-card-head"><span className="p-ic"><Icon name="target" /></span><h3>اهداف فعلی</h3></div>
+                  {data.goals.filter((g) => g.status === 'active').map((g) => (
+                    <div key={g.id} className="p-goal"><div><b>{g.title}</b><small>{horizonLabel[g.horizon]}</small></div></div>
+                  ))}
                 </div>
-              ))}
-
-              <h3>تمرین‌ها</h3>
-              {data.homework.length === 0 && <p className="muted">تمرینی ندارید.</p>}
-              {data.homework.map((h) => <HomeworkCard key={h.id} caseId={data.id} h={h} onChange={load} canEdit={data.careStatus === 'active'} />)}
-
-              <h3>ثبت حال</h3>
-              <ProgressLog caseId={data.id} points={data.progress} onSaved={load} canEdit={data.careStatus === 'active'} />
+              )}
+              <div className="p-section-title"><h3>مسیر درمان</h3>{memory.length > 0 && <span className="small muted">{fa(memory.length)} جلسه</span>}</div>
+              {memory.length === 0
+                ? <div className="card soft"><p className="muted small" style={{ margin: 0 }}>نکته‌هایی که درمانگرتان بعد از هر جلسه با شما به اشتراک بگذارد اینجا، به ترتیب زمان، جمع می‌شود.</p></div>
+                : (
+                  <div className="p-timeline">
+                    {memory.map((m, i) => (
+                      <article key={m.id} className={'p-tl' + (i === 0 ? ' now' : '')}>
+                        <span className="date">{fmtDay(m.sessionStart)}</span>
+                        <p className="pre">{m.content}</p>
+                        <span className="p-approved"><Icon name="shield" size={14} />تأییدشده توسط درمانگر</span>
+                      </article>
+                    ))}
+                  </div>
+                )}
             </>
           )}
+          {data && tab === 'goals' && (
+            data.goals.length === 0 ? <div className="card soft"><p className="muted small" style={{ margin: 0 }}>هنوز هدفی ثبت نشده است. اهداف را درمانگرتان همراه با شما تعیین می‌کند.</p></div> : (
+              <div className="card">
+                {data.goals.map((g) => (
+                  <div key={g.id} className="p-goal">
+                    <div><b>{g.title}</b><small>{horizonLabel[g.horizon]}</small></div>
+                    <span className={'p-chip ' + (g.status === 'achieved' ? 'ok' : g.status === 'active' ? 'wait' : '')}>
+                      {g.status === 'achieved' && <Icon name="check" size={14} />}{goalStatusLabel[g.status]}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )
+          )}
+          {data && tab === 'homework' && (
+            <>
+              {data.homework.length === 0 && <div className="card soft"><p className="muted small" style={{ margin: 0 }}>تمرینی ندارید.</p></div>}
+              {data.homework.map((h) => <HomeworkCard key={h.id} caseId={data.id} h={h} onChange={load} canEdit={data.careStatus === 'active'} />)}
+            </>
+          )}
+          {data && tab === 'mood' && <ProgressLog caseId={data.id} points={data.progress} onSaved={load} canEdit={data.careStatus === 'active'} />}
         </>
       )}
-      <PrivateNotes />
     </section>
   );
 }
@@ -120,8 +155,10 @@ function HomeworkCard({ caseId, h, onChange, canEdit }: { caseId: string; h: Hom
           <span>{item}</span>
         </label>
       ))}
+      <AttachmentList items={h.attachments} />
       {editable ? (
         <>
+          <div className="row"><AttachButton path={`/my-care/${caseId}/homework/${h.id}/files`} label="افزودن فایل یا عکس" onDone={onChange} onError={setError} /></div>
           <label htmlFor={'r' + h.id}>یادداشت شما برای درمانگر (اختیاری)</label>
           <textarea id={'r' + h.id} rows={3} value={response} onChange={(e) => setResponse(e.target.value)} maxLength={4000} />
           <div className="row">
@@ -179,8 +216,8 @@ function PrivateNotes() {
   }
   return (
     <>
-      <h3 className="mt">یادداشت‌های من</h3>
-      <p className="small muted">🔒 فقط خودتان این یادداشت‌ها را می‌بینید؛ درمانگر و کلینیک به آن دسترسی ندارند.</p>
+      <h3>یادداشت‌های من</h3>
+      <p className="p-privacy" style={{ marginTop: 0 }}><Icon name="lock" size={15} />فقط خودتان این یادداشت‌ها را می‌بینید؛ درمانگر و کلینیک به آن دسترسی ندارند.</p>
       <form onSubmit={add} className="card">
         <textarea rows={3} value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={10000} aria-label="یادداشت جدید" required />
         <button className="secondary">افزودن</button>
@@ -217,8 +254,9 @@ export function Thread({ messages, me }: { messages: Message[]; me: 'patient' | 
       {messages.length === 0 && <p className="muted small">هنوز پیامی رد و بدل نشده است.</p>}
       {messages.map((m) => (
         <div key={m.id} className={'bubble ' + (m.senderRole === me ? 'mine' : 'theirs') + (m.crisisFlag ? ' flagged' : '')}>
-          {m.crisisFlag && <span className="small">⚠ نشانه‌ی احتمالی بحران</span>}
+          {m.crisisFlag && <span className="small with-icon"><Icon name="alert" size={16} />نشانه‌ی احتمالی بحران</span>}
           {m.body === null ? <p className="muted small">این پیام طبق سیاست نگهداری داده‌ی کلینیک حذف شده است.</p> : <p className="pre">{m.body}</p>}
+          <AttachmentList items={m.attachments} />
           <span className="small muted">{fmtDateTime(m.createdAt)}{m.senderRole === me && m.readAt ? ' · خوانده شد' : ''}</span>
         </div>
       ))}
@@ -271,7 +309,11 @@ export function PatientMessages() {
           {active ? (
             <form onSubmit={send} className="composer">
               <textarea rows={2} value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={4000} aria-label="متن پیام" required />
-              <button className="primary">ارسال</button>
+              <div className="col">
+                <button className="primary">ارسال</button>
+                <AttachButton<{ crisis: { resources: Resource[] } | null }> path={`/my-care/${id}/messages/files`} caption={draft} label="پیوست"
+                  onDone={async (r) => { setDraft(''); if (r.crisis) { setCrisis(true); setResources(r.crisis.resources); } await load(); }} onError={setError} />
+              </div>
             </form>
           ) : <p className="muted small">رابطه‌ی درمانی فعال نیست؛ ارسال پیام ممکن نیست.</p>}
           {error && <p className="error" role="alert">{error}</p>}
@@ -282,7 +324,7 @@ export function PatientMessages() {
 }
 
 /** Same list the API returns with every thread and with a crisis response. */
-const EMERGENCY_RESOURCES: Resource[] = [
+export const EMERGENCY_RESOURCES: Resource[] = [
   { label: 'اورژانس اجتماعی', phone: '123' }, { label: 'صدای مشاور بهزیستی', phone: '1480' },
   { label: 'اورژانس پزشکی', phone: '115' }, { label: 'پلیس', phone: '110' },
 ];

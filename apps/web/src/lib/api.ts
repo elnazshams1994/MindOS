@@ -17,17 +17,16 @@ export function getAccessToken() {
   return accessToken;
 }
 
-/** Binary upload (recording chunks), with the same refresh-on-401 behaviour as request(). */
-export async function uploadBinary(path: string, data: Uint8Array, extra: Record<string, string> = {}, retry = true): Promise<void> {
+/** Binary upload (recording chunks, attachments), with the same refresh-on-401 behaviour as request(). */
+export async function uploadBinary<T = unknown>(path: string, data: Uint8Array, extra: Record<string, string> = {}, retry = true): Promise<T> {
   const r = await fetch('/api/v1' + path, {
     method: 'POST', credentials: 'same-origin', body: data as BodyInit,
     headers: { 'content-type': 'application/octet-stream', ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}), ...extra },
   });
-  if (r.status === 401 && retry && (await tryRefresh())) return uploadBinary(path, data, extra, false);
-  if (!r.ok) {
-    const json = await r.json().catch(() => ({}));
-    throw new ApiError(r.status, json?.error?.code ?? 'UNKNOWN', messageFor(json?.error?.code, r.status));
-  }
+  if (r.status === 401 && retry && (await tryRefresh())) return uploadBinary<T>(path, data, extra, false);
+  const json = await r.json().catch(() => ({}));
+  if (!r.ok) throw new ApiError(r.status, json?.error?.code ?? 'UNKNOWN', messageFor(json?.error?.code, r.status));
+  return json.data as T;
 }
 
 let refreshing: Promise<boolean> | null = null;
@@ -122,7 +121,11 @@ function messageFor(code: string | undefined, status: number): string {
     case 'GONE': return 'این لینک دیگر معتبر نیست.';
     case 'CONFLICT': return 'این عملیات قبلاً انجام شده است.';
     case 'NOT_FOUND': return 'موردی پیدا نشد.';
-    default: return status >= 500 ? 'خطای غیرمنتظره‌ای رخ داد. لطفاً دوباره تلاش کنید.' : 'درخواست انجام نشد.';
+    case 'UNSUPPORTED_FILE_TYPE': return 'این نوع فایل پذیرفته نمی‌شود. فقط PDF، عکس (PNG، JPEG، WebP) و متن ساده.';
+    case 'MALWARE_DETECTED': return 'این فایل در بررسی امنیتی رد شد و ارسال نشد.';
+    case 'SCANNER_UNAVAILABLE': return 'بررسی امنیتی فایل‌ها الان در دسترس نیست. کمی بعد دوباره امتحان کنید.';
+    default: if (status === 413) return 'حجم فایل بیشتر از ۱۰ مگابایت است.';
+      return status >= 500 ? 'خطای غیرمنتظره‌ای رخ داد. لطفاً دوباره تلاش کنید.' : 'درخواست انجام نشد.';
   }
 }
 

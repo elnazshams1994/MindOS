@@ -1,0 +1,28 @@
+# CI (plan §7): type checks → tests (security matrix, tenant isolation, consent) → build → secret scan →
+# dependency audit → production-config refusals. Release decisions stay with the full release gate
+# (node scripts/release-gate.mjs --with-restore --with-load) and the manual gates; this workflow never deploys.
+name: ci
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install (lockfiles only)
+        run: |
+          npm ci --prefix apps/api
+          npm ci --prefix apps/web
+      - name: Automated release gates
+        # Tests run against throwaway embedded PostgreSQL clusters with synthetic data; no secrets are needed.
+        run: node scripts/release-gate.mjs --automated-only
+      - name: Gate report
+        if: always()
+        run: cat release-gate-report.md >> "$GITHUB_STEP_SUMMARY"

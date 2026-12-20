@@ -4,6 +4,7 @@ import { ProgressAnalysis, SessionAi } from './TherapistAi';
 import { measureLabel, ProgressChart, type ProgressPoint } from '../components/ProgressChart';
 import { request } from '../lib/api';
 import { apptStatusLabel, fmtDateTime, fmtDay, fmtTime, modeLabel } from '../lib/format';
+import { AttachButton, AttachmentList } from '../components/Attachments';
 import { goalStatusLabel, homeworkStatusLabel, horizonLabel, Thread, type Homework, type Message } from './PatientClinical';
 
 const name = (f?: string | null, l?: string | null) => [f, l].filter(Boolean).join(' ') || 'مراجع';
@@ -293,6 +294,10 @@ function HomeworkAdmin({ d, run, writable }: { d: CaseData; run: Run; writable: 
           {h.kind === 'checklist' && <p className="small">{h.checklist.map((c, i) => `${h.progress[i] ? '☑' : '☐'} ${c}`).join('   ')}</p>}
           {h.response && <p className="pre card soft">{h.response}</p>}
           {h.feedback && <p className="small muted">بازخورد شما: {h.feedback}</p>}
+          <AttachmentList items={h.attachments} />
+          {writable && h.status !== 'cancelled' && (
+            <AttachButton path={`/cases/${d.id}/homework/${h.id}/files`} label="افزودن فایل راهنما" onDone={() => run(async () => {})} onError={(m) => alert(m)} />
+          )}
           {writable && h.status === 'submitted' && (
             <div className="row">
               <input value={feedback[h.id] ?? ''} onChange={(e) => setFeedback({ ...feedback, [h.id]: e.target.value })} placeholder="بازخورد (اختیاری)" maxLength={4000} />
@@ -367,7 +372,10 @@ function TherapistMessages({ caseId, writable }: { caseId: string; writable: boo
       {writable && (
         <form onSubmit={send} className="composer">
           <textarea rows={2} value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={4000} aria-label="متن پیام" required />
-          <button className="primary">ارسال</button>
+          <div className="col">
+            <button className="primary">ارسال</button>
+            <AttachButton path={`/cases/${caseId}/messages/files`} caption={draft} label="📎 پیوست" onDone={async () => { setDraft(''); await load(); }} onError={setError} />
+          </div>
         </form>
       )}
       {error && <p className="error" role="alert">{error}</p>}

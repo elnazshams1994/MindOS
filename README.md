@@ -64,3 +64,9 @@ npm test
   ```
   Human gates are listed in `docs/release/manual-gates.md`.
 - Runbooks: `docs/runbooks/` (incident response, backup and restore, deployment, pilot onboarding).
+
+## Attachments, playback and CI (Phase 8)
+- Patients and therapists can attach files to messages and homework: PDF, images, or plain text, up to 10 MB. Each file is type-checked from its bytes, virus-scanned (ClamAV in production; uploads are refused while the scanner is down), then stored encrypted. Only the two parties of the case can download it.
+- Therapists can listen to complete session recordings inside the case; every play is audited.
+- Patients can change an appointment's time themselves, outside the clinic's cancellation window.
+- CI: `.github/workflows/ci.yml` runs `node scripts/release-gate.mjs --automated-only`.

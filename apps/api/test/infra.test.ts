@@ -41,6 +41,7 @@ describe('production config', () => {
     expect(() => loadConfig({ ...base, NODE_ENV: 'development', KEY_PROVIDER: 'vault' })).toThrow(/VAULT_ADDR/);
     expect(() => loadConfig({ ...base, NODE_ENV: 'development', MINDOS_KEK: Buffer.alloc(32).toString('base64'), OBJECT_STORE: 's3' })).toThrow(/S3_ENDPOINT/);
     expect(() => loadConfig({ ...base, NODE_ENV: 'development' })).toThrow(/MINDOS_KEK/);
+    expect(() => loadConfig({ ...base, NODE_ENV: 'development', MINDOS_KEK: Buffer.alloc(32).toString('base64'), MALWARE_SCANNER: 'clamd' })).toThrow(/CLAMD_HOST/);
   });
 });
 

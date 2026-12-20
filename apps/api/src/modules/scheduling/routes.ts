@@ -34,7 +34,7 @@ const WaitlistBody = z.object({ therapistMembershipId: z.string().uuid() });
 // L2 projection: time, type, mode, status, payment status, names. Never clinical content.
 const APPT_COLUMNS = `a.id, lower(a.period) as start, upper(a.period) as "end", a.status, a.appointment_type as type,
   a.mode, a.payment_status as "paymentStatus", a.fee_rials::float8 as "feeRials", a.payment_due_at as "paymentDueAt",
-  a.late_cancellation as "lateCancellation", a.therapist_membership_id as "therapistMembershipId",
+  a.late_cancellation as "lateCancellation", a.cancel_reason as "cancelReason", a.therapist_membership_id as "therapistMembershipId",
   tp.display_name as "therapistName"`;
 
 type Who = 'patient' | 'therapist' | 'desk';

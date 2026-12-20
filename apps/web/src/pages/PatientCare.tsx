@@ -1,14 +1,23 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Icon } from '../components/Icon';
 import { SlotPicker } from '../components/SlotPicker';
 import { ApiError, request } from '../lib/api';
 import {
-  apptStatusLabel, fmtDateTime, fmtToman, modeLabel, paymentLabel, supportAreaLabel, type Appointment, type Slot, type Therapist,
+  apptStatusLabel, fmtDateTime, fmtDay, fmtTime, fmtToman, modeLabel, paymentLabel, supportAreaLabel, type Appointment, type Slot, type Therapist,
 } from '../lib/format';
 import { navigate } from '../lib/router';
+import { useSession } from '../lib/session';
+import { EMERGENCY_RESOURCES, horizonLabel, type Homework } from './PatientClinical';
 
 interface Care { id: string; status: string; therapistMembershipId: string; therapistName: string | null }
+interface CareCase { id: string; careStatus: string; therapistName: string | null; unread: number; openHomework: number }
+interface CaseDetail {
+  id: string; careStatus: string; memory: { id: string; content: string; sessionStart: string }[];
+  goals: { id: string; horizon: string; status: string; title: string }[]; homework: Homework[];
+}
 
 const ACTIVE = ['pending_confirmation', 'confirmed', 'checked_in', 'in_progress'];
+const fa = (n: number) => new Intl.NumberFormat('fa-IR').format(n);
 
 export function useAppointments() {
   const [items, setItems] = useState<Appointment[] | null>(null);
@@ -17,36 +26,367 @@ export function useAppointments() {
   return { items, reload };
 }
 
-export function PatientHome() {
-  const { items } = useAppointments();
-  const [care, setCare] = useState<Care[] | null>(null);
-  useEffect(() => { request<Care[]>('GET', '/care-relationships/mine').then(setCare).catch(() => setCare([])); }, []);
-  const next = items?.find((a) => ACTIVE.includes(a.status) && new Date(a.end) > new Date());
+// ============================================================================================
+// Patient stage: picked by the system, never by the patient (panel brief, "three dashboards").
+//   new      — no session booked yet
+//   pending  — first session booked, none held yet
+//   active   — at least one session held
+// ============================================================================================
+export type PatientStage = 'new' | 'pending' | 'active';
+export interface PatientOverview {
+  stage: PatientStage; appointments: Appointment[]; care: Care[]; cases: CareCase[]; next: Appointment | null; firstName: string | null;
+}
 
+export function stageOf(appointments: Appointment[]): PatientStage {
+  if (appointments.some((a) => a.status === 'completed')) return 'active';
+  if (appointments.some((a) => ACTIVE.includes(a.status) && new Date(a.end) > new Date())) return 'pending';
+  return 'new';
+}
+
+/** Reloads whenever the patient comes back to the home screen, so a fresh booking moves them to the next stage. */
+export function usePatientOverview(path: string) {
+  const [overview, setOverview] = useState<PatientOverview | null>(null);
+  const home = path === '/';
+  useEffect(() => {
+    if (!home && overview) return;
+    let live = true;
+    Promise.all([
+      request<Appointment[]>('GET', '/appointments/mine').catch(() => [] as Appointment[]),
+      request<Care[]>('GET', '/care-relationships/mine').catch(() => [] as Care[]),
+      request<CareCase[]>('GET', '/my-care').catch(() => [] as CareCase[]),
+      request<{ firstName: string | null }>('GET', '/patient/profile').catch(() => ({ firstName: null })),
+    ]).then(([appointments, care, cases, profile]) => {
+      if (!live) return;
+      const next = appointments
+        .filter((a) => ACTIVE.includes(a.status) && new Date(a.end) > new Date())
+        .sort((a, b) => a.start.localeCompare(b.start))[0] ?? null;
+      setOverview({ stage: stageOf(appointments), appointments, care, cases, next, firstName: profile.firstName });
+    });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [home]);
+  return overview;
+}
+
+export function PatientHome({ overview }: { overview: PatientOverview | null }) {
+  if (!overview) return <p className="muted" role="status">در حال بارگذاری…</p>;
+  const greeting = overview.firstName ? `${overview.firstName} جان، سلام` : 'سلام';
+  const sub = overview.stage === 'new' ? 'خوش آمدید' : overview.stage === 'pending' ? 'به‌زودی همدیگر را می‌بینیم' : 'خوشحالیم که برگشتید';
   return (
     <section>
-      <h2>خوش آمدید</h2>
-      {next ? (
-        <div className="card soft">
-          <p className="muted small">نوبت بعدی شما</p>
-          <p><strong>{fmtDateTime(next.start)}</strong></p>
-          <p>{next.therapistName} · {modeLabel[next.mode]} · <span className="badge">{apptStatusLabel[next.status]}</span></p>
-          {next.paymentStatus === 'pending' && <button className="primary" onClick={() => navigate('/appointments')}>پرداخت و قطعی‌کردن نوبت</button>}
+      <header className="p-top">
+        <p className="p-hello">{sub}<b>{greeting}</b></p>
+        <span className="p-mark" aria-hidden="true"><Icon name="leaf" size={26} /></span>
+      </header>
+      {overview.stage === 'new' && <NewHome overview={overview} />}
+      {overview.stage === 'pending' && overview.next && <PendingHome next={overview.next} />}
+      {overview.stage === 'active' && <ActiveHome overview={overview} />}
+      <EmergencyLine />
+    </section>
+  );
+}
+
+function EmergencyLine() {
+  return (
+    <p className="p-privacy" style={{ justifyContent: 'center', marginTop: 18 }}>
+      <Icon name="phone" size={15} />در شرایط اضطراری: اورژانس اجتماعی <a href="tel:123">۱۲۳</a> · اورژانس <a href="tel:115">۱۱۵</a>
+    </p>
+  );
+}
+
+// ---- stage 1: new patient ------------------------------------------------------------------
+function NewHome({ overview }: { overview: PatientOverview }) {
+  const therapists = useTherapists();
+  const hasCare = overview.care.some((c) => c.status === 'active');
+  return (
+    <>
+      <div className="p-hero">
+        <span className="p-eyebrow"><Icon name="leaf" size={16} />قدم اول</span>
+        <h2>آماده‌اید مسیر درمان را شروع کنید؟</h2>
+        <p className="muted small">اولین جلسه را رزرو کنید. تا پیش از مهلت کلینیک می‌توانید زمانش را تغییر دهید.</p>
+        <div className="p-actions">
+          <button className="primary" onClick={() => navigate(hasCare ? '/appointments' : '/request')}><Icon name="plus" size={18} />رزرو اولین جلسه</button>
         </div>
-      ) : care && care.length === 0 ? (
-        <div className="card soft">
-          <p>آماده‌اید مسیر درمان را شروع کنید؟</p>
-          <p className="muted small">با چند سؤال کوتاه، درمانگرهای مناسب را به شما پیشنهاد می‌کنیم.</p>
-          <button className="primary" onClick={() => navigate('/request')}>شروع</button>
-        </div>
-      ) : (
-        <div className="card soft">
-          <p>نوبت فعالی ندارید.</p>
-          <button className="secondary" onClick={() => navigate('/appointments')}>رزرو نوبت</button>
+      </div>
+
+      {!hasCare && (
+        <div className="card sand">
+          <div className="p-card-head"><span className="p-ic"><Icon name="help" /></span><h3>نمی‌دانید کدام درمانگر مناسب شماست؟</h3></div>
+          <p className="small sand-text">به چند سؤال کوتاه پاسخ دهید تا درمانگرهای مناسب را پیشنهاد کنیم.</p>
+          <button className="p-more" onClick={() => navigate('/request')}>شروع راهنما<Icon name="chevron" size={18} /></button>
         </div>
       )}
+
+      {therapists && therapists.length > 0 && (
+        <>
+          <div className="p-section-title"><h3>درمانگران کلینیک</h3><button className="p-more" onClick={() => navigate('/therapists')}>همه<Icon name="chevron" size={18} /></button></div>
+          <div className="p-hscroll">
+            {therapists.slice(0, 6).map((t, i) => (
+              <article key={t.membershipId} className="p-therapist">
+                <Avatar name={t.displayName} index={i} />
+                <h4>{t.displayName ?? 'درمانگر'}</h4>
+                {t.title && <p className="small muted">{t.title}</p>}
+                <div className="p-tags">{t.supportAreas.slice(0, 2).map((a) => <span key={a} className="p-tag">{supportAreaLabel[a]}</span>)}</div>
+                <p className="small muted" style={{ marginTop: 8 }}>{t.sessionModes.map((m) => modeLabel[m]).join(' / ')}</p>
+              </article>
+            ))}
+          </div>
+        </>
+      )}
+
+      <button className="card p-card-link" onClick={() => navigate('/contact')}>
+        <div className="p-card-head" style={{ margin: 0 }}>
+          <span className="p-ic"><Icon name="building" /></span>
+          <h3>ارتباط با کلینیک<br /><span className="small muted" style={{ fontWeight: 400 }}>شماره‌های تماس و راه‌های ارتباطی</span></h3>
+          <Icon name="chevron" size={18} />
+        </div>
+      </button>
+    </>
+  );
+}
+
+// ---- stage 2: first session booked ---------------------------------------------------------
+function PendingHome({ next }: { next: Appointment }) {
+  const therapists = useTherapists();
+  const t = therapists?.find((x) => x.membershipId === next.therapistMembershipId);
+  return (
+    <>
+      <div className="p-hero">
+        <span className="p-eyebrow"><Icon name="clock" size={16} />تا اولین جلسه</span>
+        <Countdown to={next.start} />
+        <div className="p-facts">
+          <Fact icon="calendar" label="تاریخ" value={fmtDay(next.start)} />
+          <Fact icon="clock" label="ساعت" value={fmtTime(next.start)} />
+          <Fact icon={next.mode === 'online' ? 'video' : 'pin'} label="نوع جلسه" value={modeLabel[next.mode] ?? next.mode} />
+          <Fact icon="user" label="درمانگر" value={next.therapistName ?? '—'} />
+        </div>
+        <SessionActions a={next} />
+      </div>
+
+      {next.status === 'pending_confirmation' && (
+        <p className="p-privacy" style={{ margin: '0 0 14px' }}><Icon name="info" size={15} />نوبت پس از تأیید درمانگر قطعی می‌شود.</p>
+      )}
+      <PaymentCard a={next} />
+
+      {t && (
+        <div className="card">
+          <div className="p-therapist-full">
+            <Avatar name={t.displayName} index={0} small />
+            <div>
+              <h3 style={{ margin: 0 }}>{t.displayName}</h3>
+              {t.title && <p className="small muted" style={{ margin: 0 }}>{t.title}</p>}
+              <div className="p-tags">{t.supportAreas.slice(0, 3).map((a) => <span key={a} className="p-tag">{supportAreaLabel[a]}</span>)}</div>
+            </div>
+          </div>
+          {t.bio && <p className="small p-clamp" style={{ marginTop: 10 }}>{t.bio}</p>}
+        </div>
+      )}
+
+      <div className="card sand">
+        <div className="p-card-head"><span className="p-ic"><Icon name="info" /></span><h3>لغو و تغییر زمان</h3></div>
+        <p className="small sand-text">تا پیش از مهلتی که کلینیک تعیین کرده، می‌توانید زمان جلسه را تغییر دهید یا آن را لغو کنید. لغو دیرهنگام ممکن است هزینه داشته باشد.</p>
+        <button className="p-more" onClick={() => navigate('/appointments')}>تغییر زمان یا لغو<Icon name="chevron" size={18} /></button>
+      </div>
+    </>
+  );
+}
+
+function Countdown({ to }: { to: string }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, []);
+  const left = Math.max(0, new Date(to).getTime() - now);
+  const d = Math.floor(left / 86_400_000), h = Math.floor(left / 3_600_000) % 24, m = Math.floor(left / 60_000) % 60;
+  return (
+    <div className="p-countdown" role="timer" aria-label={`${fa(d)} روز و ${fa(h)} ساعت و ${fa(m)} دقیقه مانده`}>
+      <div><b>{fa(d)}</b><span>روز</span></div>
+      <div><b>{fa(h)}</b><span>ساعت</span></div>
+      <div><b>{fa(m)}</b><span>دقیقه</span></div>
+    </div>
+  );
+}
+
+// ---- stage 3: active patient ---------------------------------------------------------------
+function ActiveHome({ overview }: { overview: PatientOverview }) {
+  const { next, cases, appointments } = overview;
+  const caseId = cases.find((c) => c.careStatus === 'active')?.id ?? cases[0]?.id;
+  const [detail, setDetail] = useState<CaseDetail | null>(null);
+  useEffect(() => { if (caseId) request<CaseDetail>('GET', `/my-care/${caseId}`).then(setDetail).catch(() => {}); }, [caseId]);
+
+  const unread = cases.reduce((n, c) => n + c.unread, 0);
+  const homework = detail?.homework.find((h) => h.status === 'assigned' || h.status === 'in_progress');
+  const lastMemory = detail?.memory[0];
+  const goal = detail?.goals.find((g) => g.status === 'active');
+  const unpaid = appointments.find((a) => a.paymentStatus === 'pending' && a.status !== 'cancelled');
+
+  return (
+    <>
+      <div className="p-hero">
+        <span className="p-eyebrow"><Icon name="calendar" size={16} />جلسه بعدی</span>
+        {next ? (
+          <>
+            <h2>{fmtDay(next.start)}، ساعت {fmtTime(next.start)}</h2>
+            <p className="muted small">با {next.therapistName} · {modeLabel[next.mode]}{next.status === 'pending_confirmation' ? ' · در انتظار تأیید' : ''}</p>
+            <SessionActions a={next} />
+          </>
+        ) : (
+          <>
+            <h2>جلسه بعدی هنوز رزرو نشده است</h2>
+            <div className="p-actions"><button className="primary" onClick={() => navigate('/appointments')}><Icon name="plus" size={18} />رزرو جلسه</button></div>
+          </>
+        )}
+      </div>
+
+      <div className="p-quick" role="group" aria-label="دسترسی سریع">
+        <button onClick={() => navigate('/appointments')}><span className="p-ic"><Icon name="plus" /></span>رزرو جلسه</button>
+        <button onClick={() => navigate('/memory')}><span className="p-ic"><Icon name="book" /></span>حافظه درمان</button>
+        <button onClick={() => navigate('/appointments')}><span className="p-ic"><Icon name="card" /></span>پرداخت</button>
+        <button onClick={() => navigate('/profile')}><span className="p-ic"><Icon name="user" /></span>پروفایل</button>
+      </div>
+
+      {homework && <HomeworkPreview h={homework} />}
+
       <div className="card soft">
-        <p className="small">اگر در شرایط اضطراری هستید، همین حالا با <strong>اورژانس اجتماعی ۱۲۳</strong> یا <strong>اورژانس ۱۱۵</strong> تماس بگیرید.</p>
+        <div className="p-card-head"><span className="p-ic"><Icon name="book" /></span><h3>حافظه درمان</h3></div>
+        {goal && <div className="p-kv"><span>هدف فعلی · {horizonLabel[goal.horizon]}</span><b>{goal.title}</b></div>}
+        {lastMemory && <div className="p-kv"><span>آخرین جلسه · {fmtDay(lastMemory.sessionStart)}</span><b className="p-clamp">{lastMemory.content}</b></div>}
+        {!goal && !lastMemory && <p className="small muted">نکته‌هایی که درمانگرتان بعد از جلسه‌ها به اشتراک بگذارد اینجا جمع می‌شود.</p>}
+        <div className="p-actions"><button className="primary" onClick={() => navigate('/memory')}>مشاهده حافظه درمان</button></div>
+        <p className="p-privacy"><Icon name="lock" size={15} />فقط شما و درمانگرتان می‌بینید</p>
+      </div>
+
+      <button className="card p-card-link" onClick={() => navigate('/messages')}>
+        <div className="p-card-head" style={{ margin: 0 }}>
+          <span className="p-ic"><Icon name="message" /></span>
+          <h3>پیام‌ها<br /><span className="small muted" style={{ fontWeight: 400 }}>{unread > 0 ? `${fa(unread)} پیام تازه از درمانگر یا کلینیک` : 'پیام تازه‌ای ندارید'}</span></h3>
+          {unread > 0 ? <span className="p-count" aria-hidden="true">{fa(unread)}</span> : <Icon name="chevron" size={18} />}
+        </div>
+      </button>
+
+      {unpaid && <PaymentCard a={unpaid} />}
+    </>
+  );
+}
+
+function HomeworkPreview({ h }: { h: Homework }) {
+  const done = h.kind === 'checklist' ? h.progress.filter(Boolean).length : 0;
+  const total = h.checklist.length;
+  const daysLeft = h.dueAt ? Math.ceil((new Date(h.dueAt).getTime() - Date.now()) / 86_400_000) : null;
+  return (
+    <div className="card">
+      <div className="p-card-head">
+        <span className="p-ic"><Icon name="pen" /></span><h3>تمرین فعال</h3>
+        {daysLeft !== null && daysLeft >= 0 && <span className="p-chip wait"><Icon name="clock" size={14} />{daysLeft === 0 ? 'مهلت: امروز' : `${fa(daysLeft)} روز مانده`}</span>}
+      </div>
+      <p style={{ fontWeight: 500, margin: 0 }}>{h.title}</p>
+      {h.kind === 'checklist' && total > 0 && (
+        <>
+          <div className="p-progress" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} aria-label="پیشرفت تمرین">
+            <i style={{ width: `${(done / total) * 100}%` }} />
+          </div>
+          <p className="small muted" style={{ margin: 0 }}>{fa(done)} از {fa(total)} مورد انجام شده</p>
+        </>
+      )}
+      <button className="p-more" onClick={() => navigate('/memory')}>{h.status === 'assigned' ? 'شروع تمرین' : 'ادامه تمرین'}<Icon name="chevron" size={18} /></button>
+    </div>
+  );
+}
+
+// ---- shared pieces -------------------------------------------------------------------------
+function SessionActions({ a }: { a: Appointment }) {
+  return (
+    <div className="p-actions">
+      {canEnterVoice(a)
+        ? <button className="primary" onClick={() => navigate(`/voice/${a.id}`)}><Icon name="video" size={18} />ورود به جلسه آنلاین</button>
+        : <button className="primary" onClick={() => navigate('/appointments')}>جزئیات جلسه</button>}
+      {['pending_confirmation', 'confirmed'].includes(a.status) && <button className="ghost" onClick={() => navigate('/appointments')}>تغییر زمان</button>}
+    </div>
+  );
+}
+
+function PaymentCard({ a }: { a: Appointment }) {
+  if (a.paymentStatus !== 'pending') return null;
+  return (
+    <div className="card sand">
+      <div className="p-card-head">
+        <span className="p-ic"><Icon name="card" /></span><h3>پرداخت جلسه {fmtDay(a.start)}</h3>
+        <b className="sand-text">{fmtToman(a.feeRials)}</b>
+      </div>
+      <p className="small sand-text" style={{ margin: 0 }}>نوبت با پرداخت قطعی می‌شود.</p>
+      <button className="p-more" onClick={() => navigate('/appointments')}>پرداخت<Icon name="chevron" size={18} /></button>
+    </div>
+  );
+}
+
+function Fact({ icon, label, value }: { icon: 'calendar' | 'clock' | 'video' | 'pin' | 'user'; label: string; value: string }) {
+  return <div className="p-fact"><Icon name={icon} size={18} /><div><span>{label}</span><b>{value}</b></div></div>;
+}
+
+/** Initials, skipping honorifics, joined with a ZWNJ so Persian letters don't connect. */
+function initials(name: string | null) {
+  const words = (name ?? '').replace(/^(دکتر|دکتـر|Dr\.?)\s+/, '').trim().split(/\s+/).filter(Boolean);
+  return words.slice(0, 2).map((w) => w[0]).join('\u200c') || '؟';
+}
+function Avatar({ name, index, small }: { name: string | null; index: number; small?: boolean }) {
+  return <span className={`p-avatar t${index % 3}${small ? ' sm' : ''}`} aria-hidden="true">{initials(name)}</span>;
+}
+
+function useTherapists() {
+  const [list, setList] = useState<Therapist[] | null>(null);
+  useEffect(() => { request<Therapist[]>('GET', '/therapists').then(setList).catch(() => setList([])); }, []);
+  return list;
+}
+
+/** Therapist directory: part of the booking path (book → choose therapist → profiles → guide → book). */
+export function TherapistDirectory() {
+  const therapists = useTherapists();
+  return (
+    <section>
+      <h2>درمانگران</h2>
+      <div className="card sand">
+        <div className="p-card-head"><span className="p-ic"><Icon name="help" /></span><h3>راهنمای انتخاب درمانگر</h3></div>
+        <p className="small sand-text">با چند سؤال کوتاه، درمانگرهایی را که برای شما مناسب‌ترند پیشنهاد می‌کنیم.</p>
+        <button className="p-more" onClick={() => navigate('/request')}>شروع راهنما<Icon name="chevron" size={18} /></button>
+      </div>
+      {therapists === null && <p className="muted" role="status">در حال بارگذاری…</p>}
+      {therapists?.length === 0 && <p className="muted">فعلاً درمانگری برای نمایش نیست.</p>}
+      {therapists?.map((t, i) => (
+        <article key={t.membershipId} className="card">
+          <div className="p-therapist-full">
+            <Avatar name={t.displayName} index={i} />
+            <div>
+              <h3 style={{ margin: 0 }}>{t.displayName ?? 'درمانگر'}</h3>
+              {t.title && <p className="small muted" style={{ margin: 0 }}>{t.title}</p>}
+              <div className="p-tags">{t.supportAreas.map((a) => <span key={a} className="p-tag">{supportAreaLabel[a]}</span>)}</div>
+            </div>
+          </div>
+          {t.bio && <p className="small" style={{ marginTop: 10 }}>{t.bio}</p>}
+          <p className="small muted with-icon" style={{ margin: '6px 0 0' }}>
+            <Icon name="clock" size={16} />{fa(t.sessionMinutes)} دقیقه · {t.sessionModes.map((m) => modeLabel[m]).join(' / ')} · {fmtToman(t.sessionFeeRials)}
+          </p>
+          {t.acceptingNewPatients !== false && <button className="secondary block" style={{ marginTop: 12 }} onClick={() => navigate('/request')}>رزرو جلسه</button>}
+        </article>
+      ))}
+    </section>
+  );
+}
+
+/** Contact: the clinic's name from the membership, plus the national crisis lines. */
+export function ClinicContact() {
+  const { me } = useSession();
+  const clinic = me?.memberships.find((m) => m.id === me.activeMembership?.id)?.clinicName;
+  return (
+    <section>
+      <h2>ارتباط با کلینیک</h2>
+      <div className="card">
+        <div className="p-card-head"><span className="p-ic"><Icon name="building" /></span><h3>{clinic ?? 'کلینیک'}</h3></div>
+        <p className="small muted">برای سؤال درباره نوبت، پرداخت یا درمانگرها، از بخش رزرو اقدام کنید یا پس از شروع درمان از بخش پیام‌ها با درمانگرتان در ارتباط باشید.</p>
+      </div>
+      <div className="card">
+        <div className="p-card-head"><span className="p-ic"><Icon name="phone" /></span><h3>شماره‌های اضطراری</h3></div>
+        <p className="small muted" style={{ margin: 0 }}>اگر در خطر هستید یا به آسیب زدن به خود فکر می‌کنید، منتظر نمانید:</p>
+        {EMERGENCY_RESOURCES.map((r) => (
+          <div key={r.phone} className="p-row"><div><b>{r.label}</b></div><a href={`tel:${r.phone}`}>{fa(Number(r.phone))}</a></div>
+        ))}
       </div>
     </section>
   );
@@ -243,7 +583,7 @@ export function PatientAppointments() {
       {past.length > 0 && <h3 className="mt">گذشته</h3>}
       {past.map((a) => (
         <div key={a.id} className="card muted-card">
-          <p className="small">{fmtDateTime(a.start)} · {a.therapistName} · {apptStatusLabel[a.status]}{a.lateCancellation ? ' (لغو دیرهنگام)' : ''}</p>
+          <p className="small">{fmtDateTime(a.start)} · {a.therapistName} · {a.cancelReason === 'rescheduled' ? 'جابه‌جا شد' : apptStatusLabel[a.status]}{a.lateCancellation ? ' (لغو دیرهنگام)' : ''}</p>
         </div>
       ))}
     </section>

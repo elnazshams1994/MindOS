@@ -1,7 +1,8 @@
 // Release Gate (Ch12.59): Functional + Security + Privacy + Authorization + Tenant Isolation + Consent +
 // Regression + Backup/Recovery. Automated gates run here; human gates are read from
 // docs/release/manual-gates.md and must all be ticked.
-//   node scripts/release-gate.mjs [--with-restore] [--with-load] [--skip-audit]
+//   node scripts/release-gate.mjs [--with-restore] [--with-load] [--skip-audit] [--automated-only]
+// --automated-only (CI): runs only the gates that need no database secrets or people; it never means "ready to release".
 // Writes release-gate-report.md (not committed). Exit code 0 only when every gate passes.
 import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
@@ -12,6 +13,7 @@ const api = path.join(root, 'apps', 'api');
 const web = path.join(root, 'apps', 'web');
 const flags = new Set(process.argv.slice(2));
 const results = [];
+const automatedOnly = flags.has('--automated-only');
 
 function run(name, cwd, cmd, args, opts = {}) {
   const t = Date.now();
@@ -30,7 +32,7 @@ run('Web production build', web, 'npx', ['vite', 'build'], { detail: (o) => (o.m
 
 // 2. Functional, regression, authorization, tenant isolation, consent (security matrix Ch12.58 is part of the suite)
 run('API test suite (incl. security matrix, tenant isolation, consent chain)', api, 'npx', ['vitest', 'run'], {
-  detail: (o) => (o.match(/Tests\s+[^\n]+/) ?? ['no summary'])[0].trim(),
+  detail: (o) => [(o.match(/Tests\s+[^\n]+/) ?? ['no summary'])[0].trim(), ...[...o.matchAll(/ FAIL +(test\/[^\n]+)/g)].map((m) => m[1].trim()).slice(0, 5)].join(' · '),
 });
 
 // 3. Secret scan over tracked files
@@ -38,7 +40,7 @@ run('API test suite (incl. security matrix, tenant isolation, consent chain)', a
   const files = spawnSync('git', ['-c', `safe.directory=${root.replace(/\\/g, '/')}`, 'ls-files'], { cwd: root, encoding: 'utf8' }).stdout.split('\n').filter(Boolean);
   const patterns = [
     [/-----BEGIN [A-Z ]*PRIVATE KEY-----/, 'private key'],
-    [/\bAKIA[0-9A-Z]{16}\b/, 'AWS access key'],
+    [/\bAKIA(?!IOSFODNN7EXAMPLE)[0-9A-Z]{16}\b/, 'AWS access key'], // AWS's published documentation key is allowed
     [/\b(hvs|s)\.[A-Za-z0-9]{24,}\b/, 'Vault token'],
     [/^(JWT_SECRET|OTP_PEPPER|MINDOS_KEK|BACKUP_KEY|VAULT_TOKEN|S3_SECRET_KEY|TURN_SECRET)=\S{8,}/m, 'secret assignment'],
   ];
@@ -78,19 +80,19 @@ if (flags.has('--with-restore')) {
   if (file) run('Restore test (throwaway cluster, counts + decryption)', api, 'npx', ['tsx', '--env-file=.env', 'scripts/restore-test.ts', path.join(dir, file)], {
     detail: (o) => (o.match(/\{"status".*\}/) ?? ['no result'])[0],
   });
-} else {
+} else if (!automatedOnly) {
   results.push({ gate: 'Backup / restore test', ok: false, seconds: 0, detail: 'not run: use --with-restore (needs the database and BACKUP_KEY)' });
 }
 
 // 7. Performance targets (case < 2 s, search < 1 s, p95)
 if (flags.has('--with-load')) {
   run('Load test (synthetic volume)', api, 'npx', ['tsx', 'scripts/load-test.ts'], { detail: (o) => (o.match(/\{"pass".*\}/) ?? ['no result'])[0], timeout: 30 * 60_000 });
-} else {
+} else if (!automatedOnly) {
   results.push({ gate: 'Load test', ok: false, seconds: 0, detail: 'not run: use --with-load' });
 }
 
 // 8. Human gates
-{
+if (!automatedOnly) {
   const md = readFileSync(path.join(root, 'docs', 'release', 'manual-gates.md'), 'utf8');
   const items = [...md.matchAll(/^- \[( |x)\] (.+)$/gm)];
   const open = items.filter((m) => m[1] === ' ').map((m) => m[2].replace(/ Evidence:.*$/, ''));
@@ -100,7 +102,7 @@ if (flags.has('--with-load')) {
 }
 
 const pass = results.every((r) => r.ok);
-const report = [`# Release gate — ${new Date().toISOString()}`, '', `Result: **${pass ? 'PASS' : 'NOT READY'}**`, '',
+const report = [`# Release gate — ${new Date().toISOString()}`, '', `Result: **${automatedOnly ? (pass ? 'AUTOMATED GATES PASS (not a release decision)' : 'FAIL') : pass ? 'PASS' : 'NOT READY'}**`, '',
   '| Gate | Result | Time | Detail |', '|---|---|---|---|',
   ...results.map((r) => `| ${r.gate} | ${r.ok ? 'pass' : 'FAIL'} | ${r.seconds}s | ${String(r.detail).replace(/\|/g, '/')} |`)].join('\n');
 writeFileSync(path.join(root, 'release-gate-report.md'), report + '\n');

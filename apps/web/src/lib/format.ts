@@ -28,7 +28,7 @@ export const weekdayOrder = [6, 0, 1, 2, 3, 4, 5];
 
 export interface Appointment {
   id: string; start: string; end: string; status: string; type: string; mode: string; paymentStatus: string;
-  feeRials: number; paymentDueAt: string | null; lateCancellation: boolean; therapistMembershipId: string; therapistName: string | null;
+  feeRials: number; paymentDueAt: string | null; lateCancellation: boolean; cancelReason?: string | null; therapistMembershipId: string; therapistName: string | null;
   patientMembershipId?: string; patientFirstName?: string | null; patientLastName?: string | null;
 }
 export interface Slot { start: string; end: string; mode: string }
