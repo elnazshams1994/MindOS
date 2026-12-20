@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { request } from '../lib/api';
+import { fetchBlob, request } from '../lib/api';
 import { fmtDateTime } from '../lib/format';
 
 const consentName: Record<string, string> = {
@@ -86,6 +86,8 @@ export function SessionAi({ caseId, appointmentId, writable, onChanged }: { case
     <div className="ai-panel">
       <h4>متن جلسه و پیش‌نویس هوش مصنوعی</h4>
       <p className="small muted">پردازش فقط روی سرورهای داخلی انجام می‌شود. هیچ خروجی ماشینی بدون تأیید شما در پرونده ثبت نمی‌شود.</p>
+
+      {rec && <Playback recordingId={rec.id} />}
 
       {!tr && (
         <>
@@ -212,6 +214,27 @@ export function ProgressAnalysis({ caseId, writable }: { caseId: string; writabl
         ? <button className="secondary" onClick={() => run(() => request('POST', `/cases/${caseId}/progress-analysis`))}>{latest ? 'تحلیل تازه' : 'تهیه‌ی تحلیل روند'}</button>
         : <p className="small muted">{d.engine ? gateText(d.gate) : 'سرور مدل زبانی پیکربندی نشده است.'}</p>)}
       {error && <p className="error" role="alert">{error}</p>}
+    </div>
+  );
+}
+
+/** Listen to the session recording. The audio is fetched with the session token and kept only in memory. */
+function Playback({ recordingId }: { recordingId: string }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+  const load = async () => {
+    setBusy(true); setError('');
+    try { setUrl(URL.createObjectURL(await fetchBlob(`/recordings/${recordingId}/audio`))); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <div className="ai-block">
+      {url
+        ? <audio controls autoPlay src={url} controlsList="nodownload" className="block">مرورگر شما پخش صدا را پشتیبانی نمی‌کند.</audio>
+        : <button className="secondary" disabled={busy} onClick={load}>{busy ? 'در حال آماده‌سازی…' : 'گوش دادن به صدای ضبط‌شده'}</button>}
+      <p className="small muted">هر بار گوش دادن در گزارش ممیزی ثبت می‌شود. فایل روی دستگاه ذخیره نمی‌شود.</p>
+      {error && <p className="error">{error}</p>}
     </div>
   );
 }

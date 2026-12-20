@@ -19,6 +19,12 @@ export async function runRetentionTick(deps: Deps, batch = 50): Promise<{ audio:
     await deps.pool.query(`select app.retention_purge_recording($1)`, [r.recording_id]);
     audio++;
   }
+  // Attachments follow the 'message' policy: object first (idempotent), then the row is marked purged.
+  const files = await deps.pool.query<{ attachment_id: string; object_key: string }>(`select * from app.retention_attachments_due($1)`, [batch]);
+  for (const f of files.rows) {
+    await deps.objectStore.delete(f.object_key);
+    await deps.pool.query(`select app.retention_purge_attachment($1)`, [f.attachment_id]);
+  }
   const db = await deps.pool.query<{ tenant_id: string; data_type: string; purged: number }>(`select * from app.retention_purge_db()`);
   return { audio, db: db.rows };
 }

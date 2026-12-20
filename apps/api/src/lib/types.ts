@@ -1,3 +1,4 @@
+import type { MalwareScanner } from '../modules/attachments/scanner.ts';
 import type pg from 'pg';
 import type { Config } from './config.ts';
 import type { TokenService } from './jwt.ts';
@@ -31,6 +32,8 @@ export interface Deps {
   gateway: PaymentGateway;
   fieldCrypto: FieldCrypto;
   objectStore: ObjectStore;
+  /** Malware scanner for uploads (ClamAV in production; the EICAR-only dev scanner when absent). */
+  scanner?: MalwareScanner;
   /** Self-hosted STT/LLM engines (null = not configured; jobs then wait). */
   ai: AiEngines;
   /** Per-IP limit for /auth/* endpoints per minute. */

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { SlotPicker } from '../components/SlotPicker';
-import { request } from '../lib/api';
+import { ApiError, request } from '../lib/api';
 import {
   apptStatusLabel, fmtDateTime, fmtToman, modeLabel, paymentLabel, supportAreaLabel, type Appointment, type Slot, type Therapist,
 } from '../lib/format';
@@ -157,6 +157,7 @@ export function PatientAppointments() {
   const { items, reload } = useAppointments();
   const [care, setCare] = useState<Care[]>([]);
   const [booking, setBooking] = useState<Care | null>(null);
+  const [moving, setMoving] = useState<Appointment | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const payment = new URLSearchParams(location.search).get('payment');
@@ -174,6 +175,19 @@ export function PatientAppointments() {
   const cancel = (a: Appointment) => {
     if (confirm('این نوبت لغو شود؟')) act(() => request('POST', `/appointments/${a.id}/cancel`, {}));
   };
+  // Reschedule keeps the history (the old appointment is cancelled as 'rescheduled') and moves a settled payment along.
+  const reschedule = async (s: Slot) => {
+    if (!moving) return;
+    setBusy(true); setError('');
+    try {
+      await request('POST', `/appointments/${moving.id}/reschedule`, { start: s.start, mode: s.mode }, { idempotent: true });
+      setMoving(null); await reload();
+    } catch (e) {
+      setError(e instanceof ApiError && e.status === 409
+        ? 'تغییر زمان انجام نشد: یا زمان انتخابی دیگر آزاد نیست، یا تا نوبت کمتر از مهلت مجاز کلینیک مانده است. در این صورت با پذیرش تماس بگیرید.'
+        : (e as Error).message);
+    } finally { setBusy(false); }
+  };
   const book = (s: Slot) => booking && act(async () => {
     await request('POST', '/appointments', { therapistMembershipId: booking.therapistMembershipId, start: s.start, mode: s.mode }, { idempotent: true });
     setBooking(null);
@@ -190,7 +204,14 @@ export function PatientAppointments() {
       {payment === 'failed' && <p className="error">پرداخت انجام نشد. در صورت کسر وجه، مبلغ توسط درگاه بازگردانده می‌شود.</p>}
       {error && <p className="error" role="alert">{error}</p>}
 
-      {booking ? (
+      {moving ? (
+        <div className="card">
+          <h3>تغییر زمان نوبت {fmtDateTime(moving.start)}</h3>
+          <p className="small muted">زمان تازه را انتخاب کنید. نوبت فعلی فقط وقتی لغو می‌شود که زمان تازه ثبت شود؛ پرداخت انجام‌شده به نوبت تازه منتقل می‌شود.</p>
+          <SlotPicker therapistId={moving.therapistMembershipId} modes={['in_person', 'online']} onPick={reschedule} busy={busy} />
+          <button className="link" onClick={() => setMoving(null)}>انصراف</button>
+        </div>
+      ) : booking ? (
         <div className="card">
           <h3>نوبت جدید با {booking.therapistName}</h3>
           <SlotPicker therapistId={booking.therapistMembershipId} modes={['in_person', 'online']} onPick={book} busy={busy} />
@@ -211,7 +232,10 @@ export function PatientAppointments() {
           <div className="row">
             {canEnterVoice(a) && <button className="primary" onClick={() => navigate(`/voice/${a.id}`)}>ورود به جلسه‌ی آنلاین</button>}
             {a.paymentStatus === 'pending' && <button className="primary" disabled={busy} onClick={() => pay(a)}>پرداخت {fmtToman(a.feeRials)}</button>}
-            {['pending_confirmation', 'confirmed'].includes(a.status) && <button className="link" disabled={busy} onClick={() => cancel(a)}>لغو نوبت</button>}
+            {['pending_confirmation', 'confirmed'].includes(a.status) && <>
+              <button className="link" disabled={busy} onClick={() => { setBooking(null); setMoving(a); window.scrollTo(0, 0); }}>تغییر زمان</button>
+              <button className="link" disabled={busy} onClick={() => cancel(a)}>لغو نوبت</button>
+            </>}
           </div>
         </div>
       ))}

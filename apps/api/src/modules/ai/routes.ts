@@ -26,6 +26,7 @@ function gateHttp(e: unknown): never {
 export async function aiRoutes(app: FastifyInstance) {
   const deps = app.deps;
   const T = { preHandler: requirePermission('clinical.therapist') };
+  const MAX_PLAYBACK_BYTES = 300 * 1024 * 1024;
 
   const tx = <R>(req: FastifyRequest, fn: (c: pg.PoolClient, ctx: Ctx, s: ReturnType<typeof sealer>) => Promise<R>) => {
     const ctx = tenantCtx(req) as Ctx;
@@ -79,6 +80,35 @@ export async function aiRoutes(app: FastifyInstance) {
       }))),
     });
   }));
+
+  // ---- Playback: the therapist of the case listens to a complete recording (decrypted in memory, never cached) ----
+  app.get('/recordings/:id/audio', T, async (req, reply) => {
+    const out = await tx(req, async (c, ctx) => {
+      const { id } = parse(Id, req.params);
+      const r = await c.query<{ therapy_case_id: string; status: string; mime_type: string; total_bytes: string }>(
+        `select therapy_case_id, status, mime_type, total_bytes from recordings where id = $1`, [id]);
+      const rec = r.rows[0];
+      if (!rec) throw Errors.notFound(); // RLS: therapist of the case only
+      const cs = await loadCase(c, req, ctx, rec.therapy_case_id);
+      if (rec.status === 'purged') throw Errors.conflict('Removed by the retention policy');
+      if (rec.status !== 'available') throw Errors.conflict('Only a complete recording can be played');
+      if (Number(rec.total_bytes) > MAX_PLAYBACK_BYTES) throw Errors.conflict('Recording too large to play here');
+      const chunks = await c.query<{ seq: number; object_key: string }>(`select seq, object_key from recording_chunks where recording_id = $1 order by seq`, [id]);
+      const parts: Buffer[] = [];
+      for (const ch of chunks.rows) {
+        const sealed = await deps.objectStore.get(ch.object_key);
+        parts.push(await deps.fieldCrypto.decryptBytes(c, { tenantId: ctx.tenantId, table: 'recording_chunks', column: 'data', rowId: `${id}:${ch.seq}` }, sealed));
+      }
+      await auditClinical(c, req, ctx, 'voice.recording.play', cs, 'recording', id);
+      return { mime: rec.mime_type, audio: Buffer.concat(parts) };
+    });
+    return reply
+      .header('content-type', out.mime)
+      .header('cache-control', 'no-store')
+      .header('content-disposition', 'inline')
+      .header('x-content-type-options', 'nosniff')
+      .send(out.audio);
+  });
 
   // ---- STT ----
   app.post('/recordings/:id/transcribe', T, async (req, reply) => tx(req, async (c, ctx) => {

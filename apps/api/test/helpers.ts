@@ -25,7 +25,7 @@ export interface TestCtx {
   close: () => Promise<void>;
 }
 
-export async function makeApp(overrides: { authRateLimitMax?: number; otpMaxPerWindow?: number } = {}): Promise<TestCtx> {
+export async function makeApp(overrides: { authRateLimitMax?: number; otpMaxPerWindow?: number; scanner?: Deps['scanner'] } = {}): Promise<TestCtx> {
   const config = loadConfig({
     NODE_ENV: 'test',
     DATABASE_URL: inject('appUrl'),
@@ -43,6 +43,7 @@ export async function makeApp(overrides: { authRateLimitMax?: number; otpMaxPerW
     config, pool, sms, gateway, fieldCrypto: new FieldCrypto(new LocalKeyProvider(config.MINDOS_KEK!)), objectStore: new MemoryObjectStore(), ai: { stt: new DevSttEngine(), llm: new DevLlmEngine() }, tokens: new TokenService(config.JWT_SECRET, config.accessTokenTtlSec),
     authRateLimitMax: overrides.authRateLimitMax ?? 10_000,
     globalRateLimitMax: 100_000,
+    scanner: overrides.scanner,
   };
   const app = await buildApp(deps);
   return { app, sms, gateway, deps, pool, admin, close: async () => { await app.close(); await pool.end(); await admin.end(); } };

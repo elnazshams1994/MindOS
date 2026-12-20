@@ -41,6 +41,10 @@ const Env = z.object({
   INTERNAL_HOSTS: z.string().optional(),
   /** Payment gateway adapter. Only the mock exists until the clinic's gateway is chosen (open decision #8). */
   PAYMENT_PROVIDER: z.enum(['mock']).default('mock'),
+  /** Upload malware scanning: the EICAR-only dev scanner, or ClamAV (clamd over TCP, required in production). */
+  MALWARE_SCANNER: z.enum(['dev', 'clamd']).default('dev'),
+  CLAMD_HOST: z.string().optional(),
+  CLAMD_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
 });
 
 export type Config = Omit<z.infer<typeof Env>, 'API_ORIGIN'> & {
@@ -83,6 +87,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (c.OBJECT_STORE === 's3' && (!c.S3_ENDPOINT || !c.S3_BUCKET || !c.S3_ACCESS_KEY || !c.S3_SECRET_KEY)) {
     throw new Error('OBJECT_STORE=s3 needs S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY and S3_SECRET_KEY');
   }
+  if (isProd && c.MALWARE_SCANNER !== 'clamd') throw new Error('Uploads require MALWARE_SCANNER=clamd (ClamAV) outside development/test');
+  if (c.MALWARE_SCANNER === 'clamd' && !c.CLAMD_HOST) throw new Error('MALWARE_SCANNER=clamd needs CLAMD_HOST');
   if (isProd && c.PAYMENT_PROVIDER === 'mock') throw new Error('A real payment gateway adapter is required outside development/test');
   return {
     ...c,

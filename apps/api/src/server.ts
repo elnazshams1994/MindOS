@@ -10,6 +10,7 @@ import { LocalObjectStore } from './modules/voice/store.ts';
 import { assertInternalHost, buildEngines } from './modules/ai/engines.ts';
 import { VaultTransitKeyProvider } from './lib/vault.ts';
 import { S3ObjectStore } from './modules/voice/s3-store.ts';
+import { ClamdScanner, DevScanner } from './modules/attachments/scanner.ts';
 
 const config = loadConfig();
 const pool = createPool(config.DATABASE_URL);
@@ -21,10 +22,13 @@ const keyProvider = config.KEY_PROVIDER === 'vault'
 const objectStore = config.OBJECT_STORE === 's3'
   ? (assertInternalHost(config.S3_ENDPOINT!, internal), new S3ObjectStore(config.S3_ENDPOINT!, config.S3_BUCKET!, config.S3_REGION, config.S3_ACCESS_KEY!, config.S3_SECRET_KEY!))
   : new LocalObjectStore(config.OBJECT_STORE_DIR);
+const scanner = config.MALWARE_SCANNER === 'clamd'
+  ? (assertInternalHost(`tcp://${config.CLAMD_HOST}:${config.CLAMD_PORT}`, internal), new ClamdScanner(config.CLAMD_HOST!, config.CLAMD_PORT))
+  : new DevScanner();
 const deps = {
   config, pool, tokens: new TokenService(config.JWT_SECRET, config.accessTokenTtlSec), sms: new DevOutboxSms(),
   gateway: new MockGateway(config.API_ORIGIN), fieldCrypto: new FieldCrypto(keyProvider),
-  objectStore,
+  objectStore, scanner,
   ai: buildEngines(config),
 };
 const app = await buildApp(deps, { logger: true });

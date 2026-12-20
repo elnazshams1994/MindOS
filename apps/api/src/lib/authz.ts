@@ -36,6 +36,7 @@ export const PERMISSIONS = {
   // Clinical (L3): additionally limited to the parties of an active care relationship (API + RLS).
   'clinical.therapist': ['therapist'],
   'clinical.patient': ['patient'],
+  'clinical.party': ['patient', 'therapist'],
   'private_notes.self': ['patient'],
   // Online voice sessions: parties of the appointment only (checked per session in voice/authorize.ts).
   'voice.join': ['patient', 'therapist'],

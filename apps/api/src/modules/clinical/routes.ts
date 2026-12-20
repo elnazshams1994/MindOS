@@ -9,6 +9,7 @@ import { ok, parse } from '../../lib/http.ts';
 import { notify, userIdOfMembership } from '../notifications/service.ts';
 import { auditClinical, loadCase, sealer, type CaseRow, type Ctx } from './access.ts';
 import { detectCrisis, EMERGENCY_RESOURCES } from './crisis.ts';
+import { listAttachments } from '../attachments/service.ts';
 
 const Text = (max: number) => z.string().trim().min(1).max(max);
 const CaseParams = z.object({ caseId: z.string().uuid() });
@@ -49,7 +50,10 @@ async function readHomework(c: pg.PoolClient, s: ReturnType<typeof sealer>, case
     progress: (await s.decJson<boolean[]>('homework', 'progress', h.id, h.progress_enc)) ?? [],
     response: await s.dec('homework', 'response', h.id, h.response_enc),
     feedback: await s.dec('homework', 'feedback', h.id, h.feedback_enc),
-  })));
+  }))).then(async (items) => {
+    const files = await listAttachments(c, s, 'homework_id', items.map((h) => h.id));
+    return items.map((h) => ({ ...h, attachments: files.get(h.id) ?? [] }));
+  });
 }
 
 async function readProgress(c: pg.PoolClient, s: ReturnType<typeof sealer>, caseId: string) {
@@ -90,10 +94,11 @@ async function readMessages(c: pg.PoolClient, s: ReturnType<typeof sealer>, cs: 
     purged: !!m.purged_at,
     body: m.purged_at ? null : await s.dec('messages', 'body', m.id, m.body_enc),
   })));
-  return rows.reverse();
+  const files = await listAttachments(c, s, 'message_id', rows.map((m) => m.id));
+  return rows.map((m) => ({ ...m, attachments: files.get(m.id) ?? [] })).reverse();
 }
 
-async function sendMessage(
+export async function sendMessage(
   c: pg.PoolClient, req: FastifyRequest, ctx: Ctx, s: ReturnType<typeof sealer>, cs: CaseRow, body: string,
 ) {
   const role = ctx.role as 'patient' | 'therapist';

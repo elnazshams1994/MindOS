@@ -53,6 +53,26 @@ const view = async (f: { th: { s: Session }; caseId: string; appointmentId: stri
   return r.json().data;
 };
 
+describe('recording playback', () => {
+  it('the therapist of the case hears the decrypted recording; nobody else can; every play is audited; never cached', async () => {
+    const f = await recordedSession();
+    const r = await api(t, f.th.s).get(`/recordings/${f.recordingId}/audio`);
+    expect(r.statusCode).toBe(200);
+    expect(r.headers['content-type']).toBe('audio/webm');
+    expect(r.headers['cache-control']).toBe('no-store');
+    expect(r.rawPayload.equals(Buffer.concat([Buffer.alloc(1000, 1), Buffer.alloc(1000, 2)]))).toBe(true);
+    const audited = await t.admin.query(`select count(*)::int as n from audit_records where action = 'voice.recording.play' and resource_id = $1`, [f.recordingId]);
+    expect(audited.rows[0].n).toBe(1);
+
+    expect((await api(t, f.p).get(`/recordings/${f.recordingId}/audio`)).statusCode).toBe(403);   // patients do not get the recording here
+    const other = await setupTherapist(t);
+    expect((await api(t, other.s).get(`/recordings/${f.recordingId}/audio`)).statusCode).toBe(404);
+
+    await t.admin.query(`update recordings set status = 'incomplete' where id = $1`, [f.recordingId]);
+    expect((await api(t, f.th.s).get(`/recordings/${f.recordingId}/audio`)).statusCode).toBe(409);
+  });
+});
+
 describe('consent chain and tenant flags', () => {
   it('STT needs the clinic flag and voice → recording → speech_to_text consent from the patient', async () => {
     const f = await recordedSession();
