@@ -517,3 +517,4 @@ tr.alert-critical td { color: var(--danger); font-weight: 600; }
 .staff td[dir="ltr"] { white-space: nowrap; }
 .auth .card > button.primary { display: block; width: 100%; min-height: 52px; margin-top: 16px; }
 .auth .card > button.link { display: block; margin: 8px auto 0; }
+.clinic-info-form input, .clinic-info-form textarea { width: 100%; }

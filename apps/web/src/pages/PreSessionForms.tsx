@@ -91,7 +91,7 @@ export function ClinicInfoEditor() {
     } catch (err) { setError((err as Error).message); }
   }
   return (
-    <form className="card span2" onSubmit={save}>
+    <form className="card span2 clinic-info-form" onSubmit={save}>
       <h3>معرفی کلینیک برای مراجعان</h3>
       <p className="small muted">این اطلاعات در بخش «تماس» و داشبورد مراجعان نمایش داده می‌شود.</p>
       <div className="grid">
