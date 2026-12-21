@@ -514,3 +514,6 @@ tr.alert-critical td { color: var(--danger); font-weight: 600; }
 .auth input#code { letter-spacing: .5em; text-align: center; font-size: 1.25rem; font-weight: 600; }
 .auth .consent { cursor: pointer; }
 .auth .consent input { width: 22px; height: 22px; }
+.staff td[dir="ltr"] { white-space: nowrap; }
+.auth .card > button.primary { display: block; width: 100%; min-height: 52px; margin-top: 16px; }
+.auth .card > button.link { display: block; margin: 8px auto 0; }
