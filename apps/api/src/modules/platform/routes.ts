@@ -71,7 +71,9 @@ export async function platformRoutes(app: FastifyInstance) {
   app.get('/platform/health', P, async (req) => tx(req, async (c) => {
     const h = (await c.query<{ j: Record<string, unknown> }>(`select app.platform_health() as j`)).rows[0]!.j;
     const b = (await c.query<{ j: Record<string, unknown> }>(`select app.platform_backup_status() as j`)).rows[0]!.j;
-    return ok({ ...h, backup: b, engines: { stt: !!deps.ai.stt, llm: !!deps.ai.llm }, turnConfigured: deps.config.turnUrls.length > 0,
+    // Background jobs (may run in a separate worker process): a stale job means reminders, AI or retention have stopped.
+    const jobs = (await c.query(`select job, instance, last_ok_at as "lastOkAt", last_error_at as "lastErrorAt", last_error_type as "lastErrorType", stale from app.jobs_status()`)).rows;
+    return ok({ ...h, backup: b, jobs, engines: { stt: !!deps.ai.stt, llm: !!deps.ai.llm }, turnConfigured: deps.config.turnUrls.length > 0,
       uptimeSeconds: Math.round(process.uptime()) });
   }));
 

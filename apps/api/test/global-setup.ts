@@ -4,13 +4,15 @@ import { randomBytes } from 'node:crypto';
 import { rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import net from 'node:net';
 import type { TestProject } from 'vitest/node';
 import { runMigrations } from '../scripts/migrate-lib.ts';
 import { bootstrapRolesAndDatabase, startCluster } from '../scripts/pg-cluster.ts';
 import { provisionClinic } from '../scripts/provision-lib.ts';
 
 export default async function setup(project: TestProject) {
-  const port = 54339;
+  // A free port each run: test runs from other checkouts or worktrees must not collide on a fixed port.
+  const port = Number(process.env.MINDOS_TEST_PG_PORT) || await freePort();
   const opts = {
     dataDir: path.join(os.homedir(), '.mindos', `pgdata-test-${randomBytes(4).toString('hex')}`),
     port,
@@ -53,4 +55,15 @@ declare module 'vitest' {
     appUrl: string;
     tenants: { a: string; b: string };
   }
+}
+
+function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const srv = net.createServer();
+    srv.once('error', reject);
+    srv.listen(0, '127.0.0.1', () => {
+      const { port } = srv.address() as net.AddressInfo;
+      srv.close(() => resolve(port));
+    });
+  });
 }

@@ -75,3 +75,8 @@ npm test
 - Patients and therapists can turn on notifications per device (profile screen). Texts are always neutral; push services only relay encrypted payloads (RFC 8291, VAPID), implemented without extra libraries.
 - A delivered push replaces reminder SMS; if push is unavailable (e.g. iPhone without the home-screen app), the SMS is sent. Crisis alerts always go by both.
 - Optional configuration: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (`npx tsx scripts/vapid-keys.ts`).
+
+## Job worker, Jalali reports (Phase 10)
+- Background jobs (reminders, push/SMS, AI/STT, retention) can run in their own process: `npm run worker` in `apps/api`, with `RUN_JOBS=off` on API instances. Safe with several copies; platform health shows each job's last success.
+- Manager reports group by Jalali month by default (Gregorian on request).
+- Recording playback is streamed from the server, without a size limit.

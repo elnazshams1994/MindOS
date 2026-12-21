@@ -3,12 +3,10 @@ import { faDateTime } from '../../lib/time.ts';
 import type { Deps } from '../../lib/types.ts';
 import { lockAppointment, transition } from '../scheduling/core.ts';
 import { GRACE_MINUTES } from '../voice/authorize.ts';
-import { runAiTick } from '../ai/pipeline.ts';
-import { runRetentionTick } from '../retention/engine.ts';
 import { runPushTick } from '../push/deliver.ts';
 
 /**
- * Background work (in-process for the MVP; moves to a queue with the AI/STT jobs in Phase 5):
+ * Notifications job (scheduled by src/jobs/runner.ts; one instance at a time):
  *  - expire unpaid appointment holds
  *  - send due SMS notifications, only with the patient's reminders consent, never with clinical content
  */
@@ -87,25 +85,4 @@ export async function runWorkerTick(deps: Deps): Promise<{ expired: number; sent
     }
   }
   return { expired, sent, skipped };
-}
-
-export function startWorker(deps: Deps, intervalMs = 15_000, log: (e: unknown) => void = console.error) {
-  let running = false;
-  const timer = setInterval(async () => {
-    if (running) return;
-    running = true;
-    try { await runWorkerTick(deps); } catch (e) { log(e); } finally { running = false; }
-  }, intervalMs);
-  // STT/AI jobs can take minutes: a separate loop so reminders and SMS are never held up behind them.
-  let aiRunning = false;
-  const aiTimer = setInterval(async () => {
-    if (aiRunning) return;
-    aiRunning = true;
-    try { await runAiTick(deps); } catch (e) { log(e); } finally { aiRunning = false; }
-  }, intervalMs);
-  // Retention: hourly, and once shortly after start.
-  const retention = async () => { try { await runRetentionTick(deps); } catch (e) { log(e); } };
-  const retentionStart = setTimeout(retention, 60_000);
-  const retentionTimer = setInterval(retention, 60 * 60_000);
-  return () => { clearInterval(timer); clearInterval(aiTimer); clearTimeout(retentionStart); clearInterval(retentionTimer); };
 }

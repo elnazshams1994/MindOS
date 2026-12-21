@@ -2,6 +2,10 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+// Dev/preview proxy target; MINDOS_API_PORT lets a second checkout run its API on another port.
+const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
+const apiTarget = `http://127.0.0.1:${env.MINDOS_API_PORT ?? 4000}`;
+
 export default defineConfig({
   plugins: [
     react(),
@@ -34,11 +38,11 @@ export default defineConfig({
   ],
   server: {
     port: 5173,
-    proxy: { '/api': { target: 'http://127.0.0.1:4000', changeOrigin: false, ws: true } },
+    proxy: { '/api': { target: apiTarget, changeOrigin: false, ws: true } },
   },
   // `vite preview` serves the production build with its service worker (needed to try push locally).
   preview: {
     port: 4173,
-    proxy: { '/api': { target: 'http://127.0.0.1:4000', changeOrigin: false, ws: true } },
+    proxy: { '/api': { target: apiTarget, changeOrigin: false, ws: true } },
   },
 });
