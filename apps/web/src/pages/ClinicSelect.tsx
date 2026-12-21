@@ -1,4 +1,6 @@
 import { useState, type FormEvent } from 'react';
+import { AuthCard } from '../components/AuthCard';
+import { Icon } from '../components/Icon';
 import { request, roleLabel } from '../lib/api';
 import { useSession } from '../lib/session';
 
@@ -23,15 +25,13 @@ export function ClinicSelect() {
   }
 
   return (
-    <main className="center-page">
-      <div className="card narrow">
-        <h2>انتخاب کلینیک</h2>
+    <AuthCard title="انتخاب کلینیک" lead={me.memberships.length > 0 ? 'با کدام کلینیک ادامه می‌دهید؟' : undefined}>
         {me.memberships.length > 0 ? (
           <ul className="list">
             {me.memberships.map((m) => (
               <li key={m.id}>
                 <button className="list-button" disabled={busy} onClick={() => choose(m.id)}>
-                  <strong>{m.clinicName}</strong>
+                  <span className="with-icon"><Icon name="building" size={20} /><strong>{m.clinicName}</strong></span>
                   <span className="badge">{roleLabel[m.role]}</span>
                 </button>
               </li>
@@ -49,7 +49,6 @@ export function ClinicSelect() {
         </form>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="link" onClick={logout}>خروج</button>
-      </div>
-    </main>
+    </AuthCard>
   );
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Icon } from '../components/Icon';
 import { getAccessToken, request, uploadBinary } from '../lib/api';
 import { fmtDateTime, fmtTime } from '../lib/format';
 
@@ -280,17 +281,18 @@ export function VoiceRoom({ appointmentId, onExit, onOpenCase }: { appointmentId
 
       {phase === 'lobby' ? (
         <div className="card soft">
+          <p className="p-privacy" style={{ marginTop: 0 }}><Icon name="lock" size={15} />صدای جلسه رمزنگاری‌شده منتقل می‌شود و بدون رضایت مراجع ضبط نمی‌شود.</p>
           <p>پیش از ورود: از هدفون استفاده کنید و در جای آرام و خصوصی باشید.</p>
-          <button className="primary block" onClick={enter}>ورود به جلسه</button>
+          <button className="primary block" onClick={enter}><span className="with-icon"><Icon name="mic" size={20} />ورود به جلسه</span></button>
         </div>
       ) : (
         <div className="row voice-controls">
-          <button className={muted ? 'primary' : 'secondary'} onClick={toggleMute} aria-pressed={muted}>{muted ? 'وصل کردن میکروفون' : 'قطع میکروفون'}</button>
+          <button className={muted ? 'primary' : 'secondary'} onClick={toggleMute} aria-pressed={muted}><span className="with-icon"><Icon name={muted ? 'micOff' : 'mic'} size={20} />{muted ? 'وصل کردن میکروفون' : 'قطع میکروفون'}</span></button>
           {info.role === 'therapist' && info.recordingAvailable && (rec === 'off' || rec === 'stopped') && phase === 'active' &&
             <button className="secondary" onClick={() => act(() => request('POST', `/voice/sessions/${sid()}/recording/request`))}>درخواست ضبط</button>}
           {info.role === 'therapist' && rec === 'requested' && <span className="small muted">در انتظار پاسخ مراجع برای ضبط…</span>}
           {info.role === 'therapist'
-            ? <button className="danger" onClick={endSession}>پایان جلسه</button>
+            ? <button className="danger" onClick={endSession}><span className="with-icon"><Icon name="x" size={20} />پایان جلسه</span></button>
             : <button className="link" onClick={() => { closing.current = true; ws.current?.close(); pc.current?.close(); local.current?.getTracks().forEach((t) => t.stop()); onExit(); }}>خروج موقت</button>}
         </div>
       )}

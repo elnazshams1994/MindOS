@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { AuthCard } from '../components/AuthCard';
 import { request } from '../lib/api';
 import { useSession } from '../lib/session';
 
@@ -50,10 +51,7 @@ export function ConsentGate() {
 
   const all = items.length > 0 && items.every((c) => c.granted || checked[c.consentType]);
   return (
-    <main className="center-page">
-      <div className="card narrow">
-        <h2>پیش از شروع</h2>
-        <p className="muted">برای استفاده از MindOS لطفاً موارد زیر را مطالعه و تأیید کنید.</p>
+    <AuthCard title="پیش از شروع" lead="برای استفاده از MindOS لطفاً موارد زیر را مطالعه و تأیید کنید.">
         {items.map((c) => (
           <label key={c.consentType} className="consent">
             <input type="checkbox" checked={c.granted || !!checked[c.consentType]} disabled={c.granted}
@@ -64,7 +62,6 @@ export function ConsentGate() {
         <button className="primary" disabled={!all || busy} onClick={submit}>تأیید و ادامه</button>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="link" onClick={logout}>خروج</button>
-      </div>
-    </main>
+    </AuthCard>
   );
 }

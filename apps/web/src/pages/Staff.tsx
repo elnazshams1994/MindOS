@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { PushSettings } from '../components/PushSettings';
+import { StaffFrame, type NavItem } from '../components/StaffFrame';
 import { request, roleLabel, toPersianDigits, type Role } from '../lib/api';
 import { useSession } from '../lib/session';
 import {
@@ -17,11 +18,19 @@ const statusLabel: Record<string, string> = {
   pending: 'در انتظار', accepted: 'پذیرفته‌شده', expired: 'منقضی',
 };
 
-const TABS: Record<Role, { key: string; label: string }[]> = {
-  therapist: [{ key: 'dashboard', label: 'داشبورد' }, { key: 'cases', label: 'مراجعان' }, { key: 'schedule', label: 'برنامه' }, { key: 'requests', label: 'درخواست‌ها' }, { key: 'hours', label: 'ساعات کاری' }, { key: 'profile', label: 'پروفایل' }],
-  reception: [{ key: 'schedule', label: 'برنامه کلینیک' }, { key: 'book', label: 'ثبت نوبت' }],
-  clinic_manager: [{ key: 'overview', label: 'داشبورد' }, { key: 'reports', label: 'گزارش‌ها' }, { key: 'schedule', label: 'برنامه کلینیک' }, { key: 'book', label: 'ثبت نوبت' }, { key: 'therapists', label: 'درمانگران' },
-    { key: 'staff', label: 'کارکنان' }, { key: 'privacy', label: 'حریم خصوصی' }, { key: 'settings', label: 'تنظیمات' }],
+const TABS: Record<Role, NavItem[]> = {
+  therapist: [
+    { key: 'dashboard', label: 'داشبورد', icon: 'dashboard' }, { key: 'cases', label: 'مراجعان', icon: 'folder' },
+    { key: 'schedule', label: 'برنامه', icon: 'calendar' }, { key: 'requests', label: 'درخواست‌ها', icon: 'inbox' },
+    { key: 'hours', label: 'ساعات کاری', icon: 'clock' }, { key: 'profile', label: 'پروفایل', icon: 'user' },
+  ],
+  reception: [{ key: 'schedule', label: 'برنامه کلینیک', icon: 'calendar' }, { key: 'book', label: 'ثبت نوبت', icon: 'calendarPlus' }],
+  clinic_manager: [
+    { key: 'overview', label: 'داشبورد', icon: 'dashboard' }, { key: 'reports', label: 'گزارش‌ها', icon: 'chart' },
+    { key: 'schedule', label: 'برنامه کلینیک', icon: 'calendar' }, { key: 'book', label: 'ثبت نوبت', icon: 'calendarPlus' },
+    { key: 'therapists', label: 'درمانگران', icon: 'users' }, { key: 'staff', label: 'کارکنان', icon: 'briefcase' },
+    { key: 'privacy', label: 'حریم خصوصی', icon: 'shield' }, { key: 'settings', label: 'تنظیمات', icon: 'sliders' },
+  ],
   patient: [],
 };
 
@@ -36,24 +45,14 @@ export function StaffShell() {
   const openCase = (id: string) => { setVoiceId(null); setCaseId(id); setTab('cases'); };
   if (voiceId) {
     return (
-      <div className="staff"><main className="content">
+      <div className="staff voice-only"><main className="staff-main">
         <VoiceRoom appointmentId={voiceId} onExit={() => setVoiceId(null)} onOpenCase={openCase} />
       </main></div>
     );
   }
   return (
-    <div className="staff">
-      <header className="topbar">
-        <strong>MindOS</strong>
-        <span className="muted">{clinic} · {role ? roleLabel[role] : ''}</span>
-        <button className="link" onClick={logout}>خروج</button>
-      </header>
-      <nav className="tabs" aria-label="بخش‌ها">
-        {tabs.map((t) => (
-          <button key={t.key} className={tab === t.key ? 'on' : ''} aria-current={tab === t.key ? 'page' : undefined} onClick={() => { setTab(t.key); setCaseId(null); }}>{t.label}</button>
-        ))}
-      </nav>
-      <main className="content wide">
+    <StaffFrame context={`${clinic ?? ''} · ${role ? roleLabel[role] : ''}`} items={tabs} current={tab} onLogout={logout}
+      onSelect={(k) => { setTab(k); setCaseId(null); }}>
         <div className="grid">
           {tab === 'dashboard' && <TherapistDashboard openCase={openCase} joinVoice={setVoiceId} />}
           {tab === 'cases' && (caseId ? <CaseView caseId={caseId} back={() => setCaseId(null)} /> : <CaseList openCase={openCase} />)}
@@ -69,8 +68,7 @@ export function StaffShell() {
           {tab === 'privacy' && <PrivacyAdmin />}
         </div>
         {tab === 'staff' && <ManagerHome />}
-      </main>
-    </div>
+    </StaffFrame>
   );
 }
 

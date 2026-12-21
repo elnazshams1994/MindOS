@@ -1,4 +1,4 @@
-# MindOS — Design System (Patient Panel) · MASTER
+# MindOS — Design System · MASTER
 
 > Source of truth for the patient panel's visual language. Page-specific rules go in `design-system/pages/<page>.md` and override this file.
 > Built with the **UI/UX Pro Max** skill (`--design-system "mental health therapy patient app calm private healthcare mobile PWA"`), then adapted to MindOS: Persian, RTL, and the product principles in `اصول-طراحی-پنل-مراجع.pdf`.
@@ -93,3 +93,18 @@ The system picks the state; the patient never chooses it.
 - [ ] `prefers-reduced-motion` respected
 
 Prototype: `design-system/prototype/patient-panel.html`
+
+## 11. Staff, clinic manager and platform panels
+Same tokens, type and icons as the patient panel (tokens now live on `:root`, so every screen shares them). Desk work needs more density, so:
+
+- **Frame** — `components/StaffFrame.tsx` for therapist, reception, clinic manager and platform panels. ≥ 1000px: 252px sidebar (logo, clinic · role, icon + label items, logout at the bottom). Below: sticky top bar with logo and logout, and a sideways-scrolling row of section pills; the current section is scrolled into view.
+- **Page title** — every section opens with an H1 (22px / 700) naming it, so people always know where they are.
+- **Nav icons** — داشبورد `dashboard` · مراجعان `folder` · برنامه `calendar` · درخواست‌ها `inbox` · ساعات کاری `clock` · پروفایل `user` · ثبت نوبت `calendarPlus` · گزارش‌ها `chart` · درمانگران `users` · کارکنان `briefcase` · حریم خصوصی `shield` · تنظیمات `sliders`. Platform: کلینیک‌ها `building` · هشدارها `bell` · وضعیت فنی `activity` · دسترسی پشتیبانی `key`.
+- **Grid** — cards in an auto-fit grid (min 320px), 16px gap, cards without borders, one soft shadow.
+- **Tables** — 13px muted header, quiet row lines, row hover; a table never squeezes: its card scrolls sideways (min table width 560px).
+- **Widgets** — big number in `--primary-strong` (32px / 700), label beside it, detail lines in 14px.
+- **Alerts** — operational alerts on `--sand-50` / `--sand-ink`; crisis only in `--danger` with the alert icon and text, never colour alone.
+- **AI drafts** — dashed `--sand` border on `--sand-50` with the label «پیش‌نویس هوش مصنوعی». No purple (§2 anti-pattern).
+- **Voice room** — hero-style gradient stage, mic / mic-off icons on the mute button, end call in `--danger`, privacy line in the lobby.
+- **Sign-in and onboarding** — `components/AuthCard.tsx`: logo + «فضای امن درمان», one title, one lead line, one primary action; privacy line under the card on the login screen. The OTP field is centred and letter-spaced.
+- Persian digits for every count (dashboards, unread counts).

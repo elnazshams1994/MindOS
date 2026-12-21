@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Icon } from './Icon';
 import { fetchBlob, uploadBinary } from '../lib/api';
 
 const fa = (n: number) => new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 1 }).format(n);
@@ -37,7 +38,7 @@ function AttachmentChip({ a }: { a: Attachment }) {
   const show = async () => { setError(''); try { setPreview(await get()); } catch (e) { setError((e as Error).message); } };
   return (
     <div className="attachment">
-      <span className="chip">📎 <bdi>{a.name}</bdi> · {size(a.bytes)}</span>
+      <span className="chip with-icon"><Icon name="paperclip" size={16} /><bdi>{a.name}</bdi> · {size(a.bytes)}</span>
       {isImage && !preview && <button type="button" className="link" onClick={show}>نمایش</button>}
       <button type="button" className="link" onClick={save}>دریافت</button>
       {preview && <img src={preview} alt={a.name ?? ''} className="attachment-preview" />}
@@ -71,7 +72,7 @@ export function AttachButton<T>({ path, caption, onDone, onError, label = 'پی�
     <>
       <input ref={input} type="file" accept={ACCEPT} hidden onChange={(e) => pick(e.target.files?.[0])} />
       <button type="button" className="secondary" disabled={busy} onClick={() => input.current?.click()}>
-        {busy ? 'در حال بررسی و ارسال…' : label}
+        <span className="with-icon"><Icon name="paperclip" size={18} />{busy ? 'در حال بررسی و ارسال…' : label}</span>
       </button>
     </>
   );

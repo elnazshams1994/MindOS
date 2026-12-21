@@ -1,4 +1,6 @@
 import { useState, type FormEvent } from 'react';
+import { AuthCard } from '../components/AuthCard';
+import { Icon } from '../components/Icon';
 import { ApiError, request, toPersianDigits } from '../lib/api';
 import { useSession } from '../lib/session';
 
@@ -35,17 +37,16 @@ export function Login({ note }: { note?: string }) {
   }
 
   return (
-    <main className="center-page">
-      <div className="card narrow">
-        <div className="brand"><img src="/icon.svg" alt="" width={48} height={48} /><h1>MindOS</h1></div>
-        <p className="muted">ورود امن به فضای درمانی شما</p>
+    <AuthCard title={step === 'phone' ? 'ورود' : 'کد ورود را وارد کنید'}
+      lead={step === 'phone' ? 'برای ورود، شماره موبایل خود را وارد کنید. کد یک‌بارمصرف برایتان پیامک می‌شود.' : <>کد برای شماره <bdi dir="ltr">{phone}</bdi> فرستاده شد.</>}
+      footer={<p className="p-privacy"><Icon name="lock" size={15} />اطلاعات درمانی شما رمزنگاری‌شده نگهداری می‌شود.</p>}>
         {note && <p className="note">{note}</p>}
         {step === 'phone' ? (
           <form onSubmit={sendCode}>
             <label htmlFor="phone">شماره موبایل</label>
             <input id="phone" inputMode="tel" autoComplete="tel" dir="ltr" placeholder="09xx xxx xxxx"
               value={phone} onChange={(e) => setPhone(e.target.value)} required />
-            <button className="primary" disabled={busy}>دریافت کد ورود</button>
+            <button className="primary" disabled={busy}>{busy ? 'در حال ارسال…' : 'دریافت کد ورود'}</button>
           </form>
         ) : (
           <form onSubmit={verify}>
@@ -53,12 +54,11 @@ export function Login({ note }: { note?: string }) {
             <input id="code" inputMode="numeric" autoComplete="one-time-code" dir="ltr" maxLength={6}
               value={code} onChange={(e) => setCode(e.target.value)} required autoFocus />
             <p className="muted small">کد تا {toPersianDigits(2)} دقیقه معتبر است.</p>
-            <button className="primary" disabled={busy}>ورود</button>
+            <button className="primary" disabled={busy}>{busy ? 'در حال بررسی…' : 'ورود'}</button>
             <button type="button" className="link" onClick={() => { setStep('phone'); setCode(''); }}>تغییر شماره</button>
           </form>
         )}
         {error && <p className="error" role="alert">{error}</p>}
-      </div>
-    </main>
+    </AuthCard>
   );
 }

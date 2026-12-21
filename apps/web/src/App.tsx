@@ -21,7 +21,7 @@ export function App() {
   const { me, loading } = useSession();
   const [invite, setInvite] = useState(initialInvite);
 
-  if (loading) return <main className="center-page"><p className="muted">در حال بارگذاری…</p></main>;
+  if (loading) return <main className="center-page" aria-busy="true"><p className="muted">در حال بارگذاری…</p></main>;
   if (!me) return <Login note={invite ? 'برای پذیرش دعوت‌نامه، با همان شماره‌ای که دعوت شده‌اید وارد شوید.' : undefined} />;
   if (invite) return <InviteAccept token={invite} done={() => setInvite(null)} />;
   // Platform staff hold no clinic membership: they get the platform panel, never a clinic view.
