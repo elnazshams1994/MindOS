@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Icon } from '../components/Icon';
 import { canEnterVoice } from './PatientCare';
 import { ProgressAnalysis, SessionAi } from './TherapistAi';
 import { measureLabel, ProgressChart, type ProgressPoint } from '../components/ProgressChart';
@@ -7,6 +8,7 @@ import { apptStatusLabel, fmtDateTime, fmtDay, fmtTime, modeLabel } from '../lib
 import { AttachButton, AttachmentList } from '../components/Attachments';
 import { goalStatusLabel, homeworkStatusLabel, horizonLabel, Thread, type Homework, type Message } from './PatientClinical';
 
+const fa = (n: number) => new Intl.NumberFormat('fa-IR').format(n);
 const name = (f?: string | null, l?: string | null) => [f, l].filter(Boolean).join(' ') || 'مراجع';
 const crisisLabel: Record<string, string> = { suicidal_ideation: 'افکار خودکشی', self_harm: 'آسیب به خود', harm_to_others: 'آسیب به دیگران' };
 const summaryStatusLabel: Record<string, string> = { draft: 'پیش‌نویس', under_review: 'در انتظار بازبینی', approved: 'تأییدشده', rejected: 'ردشده' };
@@ -34,7 +36,7 @@ export function TherapistDashboard({ openCase, joinVoice }: { openCase: (id: str
     <>
       {d.crisisAlerts.length > 0 && (
         <section className="card span2 crisis" role="alert">
-          <h3>⚠ هشدار فوری</h3>
+          <h3 className="with-icon"><Icon name="alert" size={20} />هشدار فوری</h3>
           {d.crisisAlerts.map((a) => (
             <div key={a.id} className="row between">
               <span><strong>{name(a.patientFirstName, a.patientLastName)}</strong> · {a.categories.map((c) => crisisLabel[c] ?? c).join('، ')} · {fmtDateTime(a.createdAt)}
@@ -63,9 +65,9 @@ export function TherapistDashboard({ openCase, joinVoice }: { openCase: (id: str
       </section>
       <section className="card">
         <h3>کارهای باز</h3>
-        <p>پیام خوانده‌نشده: <strong>{d.unreadMessages}</strong></p>
-        <p>تمرین در انتظار بازبینی: <strong>{d.homeworkToReview}</strong></p>
-        <p>جلسه‌ی بدون خلاصه‌ی تأییدشده: <strong>{d.summariesPending}</strong></p>
+        <p>پیام خوانده‌نشده: <strong>{fa(d.unreadMessages)}</strong></p>
+        <p>تمرین در انتظار بازبینی: <strong>{fa(d.homeworkToReview)}</strong></p>
+        <p>جلسه‌ی بدون خلاصه‌ی تأییدشده: <strong>{fa(d.summariesPending)}</strong></p>
       </section>
     </>
   );
@@ -82,9 +84,9 @@ export function CaseList({ openCase }: { openCase: (id: string) => void }) {
       {list.length === 0 && <p className="muted">هنوز مراجع فعالی ندارید.</p>}
       {list.map((c) => (
         <button key={c.id} className="list-button" onClick={() => openCase(c.id)}>
-          <span>{c.openAlerts > 0 && '⚠ '}{name(c.patientFirstName, c.patientLastName)}{c.careStatus !== 'active' && <span className="small muted"> (غیرفعال)</span>}</span>
+          <span className="with-icon">{c.openAlerts > 0 && <span className="alert-dot" role="img" aria-label="هشدار باز"><Icon name="alert" size={18} /></span>}{name(c.patientFirstName, c.patientLastName)}{c.careStatus !== 'active' && <span className="small muted"> (غیرفعال)</span>}</span>
           <span className="small muted">
-            {c.unread > 0 && `${c.unread} پیام جدید · `}{c.nextAppointment ? `جلسه بعد: ${fmtDay(c.nextAppointment)}` : 'جلسه‌ای رزرو نشده'}
+            {c.unread > 0 && `${fa(c.unread)} پیام جدید · `}{c.nextAppointment ? `جلسه بعد: ${fmtDay(c.nextAppointment)}` : 'جلسه‌ای رزرو نشده'}
           </span>
         </button>
       ))}
@@ -199,7 +201,7 @@ function Notes({ d, run, writable }: { d: CaseData; run: Run; writable: boolean 
   const [editing, setEditing] = useState<{ id: string; body: string; version: number } | null>(null);
   return (
     <>
-      <p className="small muted">🔒 یادداشت بالینی فقط برای شما قابل مشاهده است و رمزنگاری‌شده ذخیره می‌شود. هر ویرایش نسخه‌ی جدید می‌سازد.</p>
+      <p className="p-privacy"><Icon name="lock" size={15} />یادداشت بالینی فقط برای شما قابل مشاهده است و رمزنگاری‌شده ذخیره می‌شود. هر ویرایش نسخه‌ی جدید می‌سازد.</p>
       {writable && (
         <form className="card" onSubmit={(e: FormEvent) => { e.preventDefault(); run(() => request('POST', `/cases/${d.id}/notes`, { body: draft })).then(() => setDraft('')); }}>
           <textarea rows={4} value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="یادداشت جدید" required maxLength={20000} />
@@ -291,7 +293,9 @@ function HomeworkAdmin({ d, run, writable }: { d: CaseData; run: Run; writable: 
       {d.homework.map((h) => (
         <article key={h.id} className="card">
           <div className="row between"><strong>{h.title}</strong><span className="badge">{homeworkStatusLabel[h.status]}{h.lateSubmission ? ' · با تأخیر' : ''}</span></div>
-          {h.kind === 'checklist' && <p className="small">{h.checklist.map((c, i) => `${h.progress[i] ? '☑' : '☐'} ${c}`).join('   ')}</p>}
+          {h.kind === 'checklist' && <ul className="checklist small">{h.checklist.map((c, i) => (
+            <li key={i} className={h.progress[i] ? 'done' : ''}><Icon name={h.progress[i] ? 'checkSquare' : 'square'} size={18} />{c}<span className="visually-hidden">{h.progress[i] ? ' (انجام شد)' : ' (انجام نشده)'}</span></li>
+          ))}</ul>}
           {h.response && <p className="pre card soft">{h.response}</p>}
           {h.feedback && <p className="small muted">بازخورد شما: {h.feedback}</p>}
           <AttachmentList items={h.attachments} />
@@ -374,7 +378,7 @@ function TherapistMessages({ caseId, writable }: { caseId: string; writable: boo
           <textarea rows={2} value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={4000} aria-label="متن پیام" required />
           <div className="col">
             <button className="primary">ارسال</button>
-            <AttachButton path={`/cases/${caseId}/messages/files`} caption={draft} label="📎 پیوست" onDone={async () => { setDraft(''); await load(); }} onError={setError} />
+            <AttachButton path={`/cases/${caseId}/messages/files`} caption={draft} label="پیوست" onDone={async () => { setDraft(''); await load(); }} onError={setError} />
           </div>
         </form>
       )}

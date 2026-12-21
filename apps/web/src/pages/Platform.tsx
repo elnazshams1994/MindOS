@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { request, toPersianDigits as fa } from '../lib/api';
 import { fmtDateTime, fmtTime } from '../lib/format';
 import { useSession } from '../lib/session';
+import { Icon } from '../components/Icon';
+import { StaffFrame, type NavItem } from '../components/StaffFrame';
 import { scopeLabel } from './Manager';
 
 /** Platform owner / support. No clinic membership and no clinical access: tenants, technical status, support grants. */
@@ -16,32 +18,25 @@ interface SupportReq { id: string; tenantId: string; tenantName: string; ticketR
 
 const tenantStatus: Record<string, string> = { trial: 'آزمایشی', active: 'فعال', suspended: 'معلق', archived: 'بایگانی' };
 
+const PLATFORM_TABS: NavItem[] = [
+  { key: 'tenants', label: 'کلینیک‌ها', icon: 'building' }, { key: 'alerts', label: 'هشدارهای امنیتی', icon: 'bell' },
+  { key: 'health', label: 'وضعیت فنی', icon: 'activity' }, { key: 'support', label: 'دسترسی پشتیبانی', icon: 'key' },
+];
+
 export function PlatformShell() {
   const { me, logout } = useSession();
   const owner = me?.platformRole === 'platform_owner';
   const [tab, setTab] = useState('tenants');
   return (
-    <div className="staff">
-      <header className="topbar">
-        <strong>MindOS</strong>
-        <span className="muted">پنل پلتفرم · {owner ? 'مالک پلتفرم' : 'پشتیبانی'}</span>
-        <button className="link" onClick={logout}>خروج</button>
-      </header>
-      <nav className="tabs" aria-label="بخش‌ها">
-        {[['tenants', 'کلینیک‌ها'], ['alerts', 'هشدارهای امنیتی'], ['health', 'وضعیت فنی'], ['support', 'دسترسی پشتیبانی']].map(([k, l]) => (
-          <button key={k} className={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => setTab(k!)}>{l}</button>
-        ))}
-      </nav>
-      <main className="content wide">
-        <p className="note small">این پنل به هیچ داده‌ی بالینی (پرونده، پیام، متن جلسه، صدا) دسترسی ندارد.</p>
+    <StaffFrame context={`پنل پلتفرم · ${owner ? 'مالک پلتفرم' : 'پشتیبانی'}`} items={PLATFORM_TABS} current={tab} onSelect={setTab} onLogout={logout}
+      notice={<p className="note small with-icon"><Icon name="lock" size={16} />این پنل به هیچ داده‌ی بالینی (پرونده، پیام، متن جلسه، صدا) دسترسی ندارد.</p>}>
         <div className="grid">
           {tab === 'tenants' && <Tenants owner={owner} />}
           {tab === 'health' && <PlatformHealth />}
           {tab === 'support' && <Support />}
           {tab === 'alerts' && <Alerts owner={owner} />}
         </div>
-      </main>
-    </div>
+    </StaffFrame>
   );
 }
 
