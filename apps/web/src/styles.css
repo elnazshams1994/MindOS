@@ -344,3 +344,43 @@ tr.alert-critical td { color: var(--danger); font-weight: 600; }
 .patient .bottom-nav { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .patient .bottom-nav button { padding: 4px 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .p-seg button { padding: 0 4px; white-space: nowrap; }
+
+/* Pre-session forms and clinic profile (design-system/MASTER.md) */
+.p-check { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 0; min-height: 56px; background: none; border-radius: 0;
+  border-top: 1px solid var(--line); text-align: start; color: var(--ink); }
+.p-progress + .p-check { border-top: 0; }
+.p-check:disabled { opacity: 1; cursor: default; }
+.p-check-txt { flex: 1; display: flex; flex-direction: column; }
+.p-check-txt b { font-weight: 500; }
+.p-check-txt span { font-size: .8rem; color: var(--muted); }
+.p-tick { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--line); color: transparent; flex: none; }
+.p-tick.done { background: var(--primary); border-color: var(--primary); color: #fff; }
+.p-row > .icon { color: var(--primary); }
+.p-row span.small { display: block; }
+.p-faq { border-top: 1px solid var(--line); padding: 4px 0; }
+.p-faq:first-of-type { border-top: 0; }
+.p-faq summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 500; }
+.p-faq p { margin: 0 0 8px; }
+.p-fieldset { border: 0; padding: 0; margin: 14px 0 0; min-width: 0; }
+.card.p-fieldset { padding: 18px; }
+.p-fieldset legend { font-weight: 500; margin-bottom: 10px; padding: 0; float: right; width: 100%; }
+.p-fieldset legend + * { clear: both; }
+.p-radio { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0; cursor: pointer; }
+.p-radio input { width: 20px; height: 20px; min-height: auto; accent-color: var(--primary); }
+.p-scale { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.p-scale-opt { display: flex; align-items: center; justify-content: center; text-align: center; min-height: 48px; margin: 0; padding: 6px 8px;
+  border-radius: 14px; background: var(--soft); color: var(--ink); font-size: .875rem; cursor: pointer; transition: background-color .2s ease-out; }
+.p-scale-opt input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.p-scale-opt:has(input:focus-visible) { outline: 3px solid #9cc9bf; outline-offset: 2px; }
+.p-scale-opt.on { background: var(--primary); color: #fff; font-weight: 600; }
+.forms-view { background: var(--surface); border-radius: 12px; padding: 4px 12px 8px; margin-top: 8px; }
+.forms-view dl { margin: 0; }
+.forms-view dt { color: var(--muted); font-size: .85rem; margin-top: 8px; }
+.forms-view dd { margin: 0; }
+.p-qn { display: block; font-size: .8rem; font-weight: 400; color: var(--muted); margin-bottom: 2px; }
+.p-faq summary { list-style: none; justify-content: space-between; gap: 12px; }
+.p-faq summary::-webkit-details-marker { display: none; }
+.p-faq summary::after { content: ''; flex: none; width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg); transition: transform .2s ease-out; margin-top: -4px; }
+.p-faq[open] summary::after { transform: rotate(-135deg); margin-top: 4px; }
+@media (prefers-reduced-motion: reduce) { .p-faq summary::after { transition: none; } }

@@ -8,6 +8,7 @@ import {
 import { navigate } from '../lib/router';
 import { useSession } from '../lib/session';
 import { EMERGENCY_RESOURCES, horizonLabel, type Homework } from './PatientClinical';
+import { cancellationText, ClinicDetails, PreSessionChecklist, useClinicInfo } from './PreSessionForms';
 
 interface Care { id: string; status: string; therapistMembershipId: string; therapistName: string | null }
 interface CareCase { id: string; careStatus: string; therapistName: string | null; unread: number; openHomework: number }
@@ -137,7 +138,7 @@ function NewHome({ overview }: { overview: PatientOverview }) {
       <button className="card p-card-link" onClick={() => navigate('/contact')}>
         <div className="p-card-head" style={{ margin: 0 }}>
           <span className="p-ic"><Icon name="building" /></span>
-          <h3>ارتباط با کلینیک<br /><span className="small muted" style={{ fontWeight: 400 }}>شماره‌های تماس و راه‌های ارتباطی</span></h3>
+          <h3>معرفی و ارتباط با کلینیک<br /><span className="small muted" style={{ fontWeight: 400 }}>خدمات، سؤالات متداول، تلفن و نشانی</span></h3>
           <Icon name="chevron" size={18} />
         </div>
       </button>
@@ -148,6 +149,7 @@ function NewHome({ overview }: { overview: PatientOverview }) {
 // ---- stage 2: first session booked ---------------------------------------------------------
 function PendingHome({ next }: { next: Appointment }) {
   const therapists = useTherapists();
+  const clinic = useClinicInfo();
   const t = therapists?.find((x) => x.membershipId === next.therapistMembershipId);
   return (
     <>
@@ -182,9 +184,11 @@ function PendingHome({ next }: { next: Appointment }) {
         </div>
       )}
 
+      <PreSessionChecklist />
+
       <div className="card sand">
         <div className="p-card-head"><span className="p-ic"><Icon name="info" /></span><h3>لغو و تغییر زمان</h3></div>
-        <p className="small sand-text">تا پیش از مهلتی که کلینیک تعیین کرده، می‌توانید زمان جلسه را تغییر دهید یا آن را لغو کنید. لغو دیرهنگام ممکن است هزینه داشته باشد.</p>
+        <p className="small sand-text">{cancellationText(clinic)}</p>
         <button className="p-more" onClick={() => navigate('/appointments')}>تغییر زمان یا لغو<Icon name="chevron" size={18} /></button>
       </div>
     </>
@@ -370,19 +374,15 @@ export function TherapistDirectory() {
   );
 }
 
-/** Contact: the clinic's name from the membership, plus the national crisis lines. */
+/** Contact: the clinic profile the manager wrote (about, services, FAQ, contact, cancellation rule) and the national crisis lines. */
 export function ClinicContact() {
-  const { me } = useSession();
-  const clinic = me?.memberships.find((m) => m.id === me.activeMembership?.id)?.clinicName;
+  const info = useClinicInfo();
   return (
     <section>
-      <h2>ارتباط با کلینیک</h2>
+      <h2>کلینیک</h2>
+      {info ? <ClinicDetails info={info} /> : <p className="muted" role="status">در حال بارگذاری…</p>}
       <div className="card">
-        <div className="p-card-head"><span className="p-ic"><Icon name="building" /></span><h3>{clinic ?? 'کلینیک'}</h3></div>
-        <p className="small muted">برای سؤال درباره نوبت، پرداخت یا درمانگرها، از بخش رزرو اقدام کنید یا پس از شروع درمان از بخش پیام‌ها با درمانگرتان در ارتباط باشید.</p>
-      </div>
-      <div className="card">
-        <div className="p-card-head"><span className="p-ic"><Icon name="phone" /></span><h3>شماره‌های اضطراری</h3></div>
+        <div className="p-card-head"><span className="p-ic"><Icon name="alert" /></span><h3>شماره‌های اضطراری</h3></div>
         <p className="small muted" style={{ margin: 0 }}>اگر در خطر هستید یا به آسیب زدن به خود فکر می‌کنید، منتظر نمانید:</p>
         {EMERGENCY_RESOURCES.map((r) => (
           <div key={r.phone} className="p-row"><div><b>{r.label}</b></div><a href={`tel:${r.phone}`}>{r.phone.replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]!)}</a></div>

@@ -68,6 +68,10 @@ export async function privacyRoutes(app: FastifyInstance) {
       for (const n of (await c.query(`select id, body_enc, created_at from patient_private_notes order by created_at`)).rows) {
         privateNotes.push({ at: n.created_at, text: await s.dec('patient_private_notes', 'body', n.id, n.body_enc) });
       }
+      const preSessionForms = [];
+      for (const f of (await c.query(`select id, kind, answers_enc, submitted_at from intake_forms where patient_membership_id = $1 order by kind`, [ctx.membershipId])).rows) {
+        preSessionForms.push({ form: f.kind, submittedAt: f.submitted_at, answers: await s.decJson('intake_forms', 'answers', f.id, f.answers_enc) });
+      }
       await c.query(`insert into data_subject_requests (tenant_id, membership_id, user_id, kind, status, outcome, decided_at)
                      values ($1, $2, $3, 'export', 'completed', 'delivered', now())`, [ctx.tenantId, ctx.membershipId, ctx.userId]);
       await audit(c, { tenantId: ctx.tenantId, actorUserId: ctx.userId, actorRole: ctx.role, action: 'privacy.export', patientId: ctx.membershipId,
@@ -75,7 +79,7 @@ export async function privacyRoutes(app: FastifyInstance) {
       return {
         generatedAt: new Date().toISOString(),
         note: 'This file contains the information you can see in MindOS. Clinical notes written by your therapist for their own work are not included; you can ask the clinic for them.',
-        account: user[0], profile: profile[0] ?? null, consents, appointments, payments, messages, homework, scores, goals, takeaways, privateNotes,
+        account: user[0], profile: profile[0] ?? null, consents, appointments, payments, messages, homework, scores, goals, takeaways, privateNotes, preSessionForms,
       };
     });
     reply.header('content-type', 'application/json; charset=utf-8');

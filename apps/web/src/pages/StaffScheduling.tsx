@@ -1,3 +1,4 @@
+import { PatientFormsViewer } from './PreSessionForms';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { canEnterVoice } from './PatientCare';
 import { SlotPicker } from '../components/SlotPicker';
@@ -88,6 +89,7 @@ export function CareRequests() {
     try { await request('POST', `/care-relationships/${id}/${a}`); await load(); } catch (e) { setError((e as Error).message); }
   }
   const pending = rows.filter((r) => r.status === 'pending');
+  const [open, setOpen] = useState<string | null>(null);
   return (
     <section className="card">
       <h3>درخواست‌های درمان</h3>
@@ -99,7 +101,11 @@ export function CareRequests() {
           <div className="row">
             <button className="primary" onClick={() => act(r.id, 'accept')}>پذیرش</button>
             <button className="link" onClick={() => act(r.id, 'decline')}>رد</button>
+            <button className="link" aria-expanded={open === r.id} onClick={() => setOpen(open === r.id ? null : r.id)}>
+              {open === r.id ? 'بستن فرم‌ها' : 'فرم‌های پیش از جلسه'}
+            </button>
           </div>
+          {open === r.id && <PatientFormsViewer careId={r.id} />}
         </div>
       ))}
       <p className="muted small">مراجعان فعال: {rows.filter((r) => r.status === 'active').length}</p>

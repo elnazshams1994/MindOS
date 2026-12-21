@@ -10,6 +10,7 @@ import {
   ClinicContact, PatientAppointments, PatientHome, TherapistDirectory, TherapyRequestWizard, usePatientOverview, type PatientStage,
 } from './PatientCare';
 import { PatientMemory, PatientMessages } from './PatientClinical';
+import { Gad7FormPage, IntakeFormPage } from './PreSessionForms';
 import { VoiceRoom } from './VoiceRoom';
 
 interface Tab { path: string; label: string; icon: IconName }
@@ -44,6 +45,8 @@ export function PatientShell() {
           : path === '/appointments' ? <PatientAppointments />
           : path === '/therapists' ? <TherapistDirectory />
           : path === '/contact' ? <ClinicContact />
+          : path === '/forms/intake' ? <IntakeFormPage />
+          : path === '/forms/gad7' ? <Gad7FormPage />
           : path === '/memory' ? <PatientMemory />
           : path === '/messages' ? <PatientMessages />
           : path.startsWith('/voice/') ? <VoiceRoom key={path} appointmentId={path.slice(7)} onExit={() => navigate('/appointments')} />

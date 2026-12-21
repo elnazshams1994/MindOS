@@ -1,3 +1,4 @@
+import { ClinicInfoEditor } from './PreSessionForms';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { PushSettings } from '../components/PushSettings';
 import { request, roleLabel, toPersianDigits, type Role } from '../lib/api';
@@ -63,7 +64,7 @@ export function StaffShell() {
           {tab === 'profile' && <><TherapistProfileForm /><PushSettings /></>}
           {tab === 'book' && <DeskBooking />}
           {tab === 'therapists' && <TherapistsAdmin />}
-          {tab === 'settings' && <ClinicSettingsForm />}
+          {tab === 'settings' && <><ClinicSettingsForm /><ClinicInfoEditor /></>}
           {tab === 'overview' && <ManagerDashboard go={setTab} />}
           {tab === 'reports' && <Reports />}
           {tab === 'privacy' && <PrivacyAdmin />}

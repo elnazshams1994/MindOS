@@ -16,6 +16,8 @@ export const PERMISSIONS = {
   'clinic.invitations.manage': ['clinic_manager'],
   'clinic.settings.read': ['therapist', 'reception', 'clinic_manager'],
   'clinic.settings.manage': ['clinic_manager'],
+  // Clinic profile for patients and staff (L1): contact, about, services, FAQ, cancellation note.
+  'clinic.info.read': ['patient', 'therapist', 'reception', 'clinic_manager'],
   'clinic.payments.configure': ['clinic_manager'],
   'therapists.directory': ['patient', 'therapist', 'reception', 'clinic_manager'],
   'therapist.profile.self': ['therapist'],
@@ -38,6 +40,9 @@ export const PERMISSIONS = {
   'clinical.patient': ['patient'],
   'clinical.party': ['patient', 'therapist'],
   'private_notes.self': ['patient'],
+  // Pre-session forms (L3): the patient's own, and the therapist the patient chose (checked per relationship).
+  'intake.self': ['patient'],
+  'intake.therapist': ['therapist'],
   // Online voice sessions: parties of the appointment only (checked per session in voice/authorize.ts).
   'voice.join': ['patient', 'therapist'],
   'voice.record': ['therapist'],
