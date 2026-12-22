@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { monthKey, monthKeys, type Calendar } from '../../lib/jalali.ts';
 import ExcelJS from 'exceljs';
 import type pg from 'pg';
 import { z } from 'zod';
@@ -25,6 +26,7 @@ const ReportQuery = z.object({
   from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   format: z.enum(['json', 'xlsx']).default('json'),
+  calendar: z.enum(['jalali', 'gregorian']).default('jalali'),
 }).refine((q) => q.from <= q.to && (Date.parse(q.to) - Date.parse(q.from)) / 86_400_000 <= 366, 'Range up to one year');
 
 const REPORTS = {
@@ -45,43 +47,59 @@ const REPORTS = {
            where a.tenant_id = $1 and lower(a.period) >= $2::date and lower(a.period) < $3::date + 1
            group by tp.display_name order by total desc`,
   },
-  // Payments by month (Rials).
+  // Payments by month (Rials). SQL groups by clinic-local day; months are built in code (Jalali or Gregorian).
   payments: {
     title: 'گزارش پرداخت‌ها',
-    columns: [['month', 'ماه (میلادی)'], ['paidCount', 'تعداد موفق'], ['paidRials', 'مبلغ موفق (ریال)'], ['failedCount', 'ناموفق'], ['cancelledCount', 'لغوشده']] as const,
-    sql: `select to_char(date_trunc('month', p.created_at at time zone 'Asia/Tehran'), 'YYYY-MM') as month,
+    columns: [['month', 'ماه'], ['paidCount', 'تعداد موفق'], ['paidRials', 'مبلغ موفق (ریال)'], ['failedCount', 'ناموفق'], ['cancelledCount', 'لغوشده']] as const,
+    monthly: true,
+    sql: `select to_char(p.created_at at time zone 'Asia/Tehran', 'YYYY-MM-DD') as day,
                  count(*) filter (where p.status = 'paid')::int as "paidCount",
                  coalesce(sum(p.amount_rials) filter (where p.status = 'paid'), 0)::bigint as "paidRials",
                  count(*) filter (where p.status = 'failed')::int as "failedCount",
                  count(*) filter (where p.status = 'cancelled')::int as "cancelledCount"
             from payments p
-           where p.tenant_id = $1 and p.created_at >= $2::date and p.created_at < $3::date + 1
-           group by 1 order by 1`,
+           where p.tenant_id = $1 and (p.created_at at time zone 'Asia/Tehran')::date between $2::date and $3::date
+           group by 1`,
   },
   // Intake: new patients and therapy requests by month.
   intake: {
     title: 'گزارش پذیرش مراجعان',
-    columns: [['month', 'ماه (میلادی)'], ['newPatients', 'مراجع جدید'], ['requests', 'درخواست درمان'], ['firstSessions', 'جلسه‌ی اول برگزارشده']] as const,
-    sql: `with months as (select generate_series(date_trunc('month', $2::date), date_trunc('month', $3::date), interval '1 month') as m)
-          select to_char(months.m, 'YYYY-MM') as month,
-                 (select count(*) from clinic_memberships cm where cm.tenant_id = $1 and cm.role = 'patient'
-                     and date_trunc('month', cm.created_at) = months.m)::int as "newPatients",
-                 (select count(*) from therapy_requests tr where tr.tenant_id = $1 and date_trunc('month', tr.created_at) = months.m)::int as requests,
-                 (select count(*) from appointments a where a.tenant_id = $1 and a.status = 'completed' and a.appointment_type = 'initial_consultation'
-                     and date_trunc('month', lower(a.period)) = months.m)::int as "firstSessions"
-            from months order by 1`,
+    columns: [['month', 'ماه'], ['newPatients', 'مراجع جدید'], ['requests', 'درخواست درمان'], ['firstSessions', 'جلسه‌ی اول برگزارشده']] as const,
+    monthly: true,
+    sql: `with ev as (
+            select (cm.created_at at time zone 'Asia/Tehran')::date as d, 1 as np, 0 as rq, 0 as fs from clinic_memberships cm
+             where cm.tenant_id = $1 and cm.role = 'patient'
+            union all
+            select (tr.created_at at time zone 'Asia/Tehran')::date, 0, 1, 0 from therapy_requests tr where tr.tenant_id = $1
+            union all
+            select (lower(a.period) at time zone 'Asia/Tehran')::date, 0, 0, 1 from appointments a
+             where a.tenant_id = $1 and a.status = 'completed' and a.appointment_type = 'initial_consultation')
+          select to_char(d, 'YYYY-MM-DD') as day, sum(np)::int as "newPatients", sum(rq)::int as requests, sum(fs)::int as "firstSessions"
+            from ev where d between $2::date and $3::date group by 1`,
   },
 } as const;
 type ReportKind = keyof typeof REPORTS;
 
-async function sendXlsx(reply: FastifyReply, kind: ReportKind, q: { from: string; to: string }, rows: Record<string, unknown>[]) {
+/** Sums per-day rows into calendar months; every month in the range appears, empty ones as zeros. */
+function byMonth(rows: Record<string, unknown>[], from: string, to: string, cal: Calendar, columns: readonly (readonly [string, string])[]) {
+  const out = new Map<string, Record<string, unknown>>(monthKeys(from, to, cal).map((m) => [m, { month: m }]));
+  for (const r of rows) {
+    const m = out.get(monthKey(String(r.day), cal))!;
+    for (const [k, v] of Object.entries(r)) if (k !== 'day') m[k] = Number(m[k] ?? 0) + Number(v);
+  }
+  const keys = columns.map(([k]) => k).filter((k) => k !== 'month');
+  return [...out.values()].map((m) => { for (const k of keys) m[k] ??= 0; return m; });
+}
+
+async function sendXlsx(reply: FastifyReply, kind: ReportKind, q: { from: string; to: string; calendar: Calendar }, rows: Record<string, unknown>[]) {
   const r = REPORTS[kind];
+  const monthLabel = q.calendar === 'jalali' ? 'ماه (شمسی)' : 'ماه (میلادی)';
   const wb = new ExcelJS.Workbook();
   wb.creator = 'MindOS';
   const ws = wb.addWorksheet(r.title, { views: [{ rightToLeft: true }] });
   ws.addRow([`${r.title} — ${q.from} تا ${q.to}`]).font = { bold: true, size: 13 };
   ws.addRow([]);
-  ws.addRow(r.columns.map(([, label]) => label)).font = { bold: true };
+  ws.addRow(r.columns.map(([k, label]) => (k === 'month' ? monthLabel : label))).font = { bold: true };
   for (const row of rows) ws.addRow(r.columns.map(([k]) => row[k] as ExcelJS.CellValue));
   ws.columns.forEach((c) => { c.width = 20; });
   const buf = Buffer.from(await wb.xlsx.writeBuffer());
@@ -173,10 +191,11 @@ export async function adminRoutes(app: FastifyInstance) {
     const { kind } = parse(z.object({ kind: z.enum(['appointments', 'payments', 'intake']) }), req.params);
     const q = parse(ReportQuery, req.query);
     const ctx = tenantCtx(req);
-    const key = `${ctx.tenantId}:${kind}:${q.from}:${q.to}`;
+    const key = `${ctx.tenantId}:${kind}:${q.from}:${q.to}:${q.calendar}`;
     let hit = cache.get(key);
     if (!hit || Date.now() - hit.at > CACHE_MS) {
-      const rows = await withTx(deps.pool, ctx, async (c) => (await c.query(REPORTS[kind].sql, [ctx.tenantId, q.from, q.to])).rows);
+      let rows = await withTx(deps.pool, ctx, async (c) => (await c.query(REPORTS[kind].sql, [ctx.tenantId, q.from, q.to])).rows);
+      if ('monthly' in REPORTS[kind]) rows = byMonth(rows, q.from, q.to, q.calendar, REPORTS[kind].columns);
       hit = { at: Date.now(), rows: rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === 'string' && /^\d+$/.test(v) && k.endsWith('Rials') ? Number(v) : v]))) };
       cache.set(key, hit);
       if (cache.size > 500) cache.delete(cache.keys().next().value!);
@@ -184,7 +203,7 @@ export async function adminRoutes(app: FastifyInstance) {
     await audit(deps.pool, { tenantId: ctx.tenantId, actorUserId: ctx.userId, actorRole: ctx.role, action: `clinic.report.${kind}`,
       result: 'success', correlationId: req.id, metadata: { from: q.from, to: q.to, format: q.format } });
     if (q.format === 'xlsx') return sendXlsx(reply, kind, q, hit.rows);
-    return ok({ kind, title: REPORTS[kind].title, from: q.from, to: q.to, columns: REPORTS[kind].columns.map(([k, label]) => ({ key: k, label })), rows: hit.rows });
+    return ok({ kind, title: REPORTS[kind].title, from: q.from, to: q.to, calendar: q.calendar, columns: REPORTS[kind].columns.map(([k, label]) => ({ key: k, label: k === 'month' ? (q.calendar === 'jalali' ? 'ماه (شمسی)' : 'ماه (میلادی)') : label })), rows: hit.rows });
   });
 
   // ---- Support access: the clinic manager decides ----

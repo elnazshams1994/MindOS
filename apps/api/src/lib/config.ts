@@ -3,6 +3,8 @@ import { z } from 'zod';
 const Env = z.object({
   NODE_ENV: z.enum(['development', 'test', 'staging', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
+  /** inline: the API process also runs background jobs; off: they run in src/worker.ts. */
+  RUN_JOBS: z.enum(['inline', 'off']).default('inline'),
   DATABASE_URL: z.string().url(),
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
   OTP_PEPPER: z.string().min(16),

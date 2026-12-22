@@ -147,17 +147,41 @@ export function ManagerDashboard({ go }: { go: (tab: string) => void }) {
 }
 
 // ---------------------------------------------------------------------------
-interface Report { kind: string; title: string; from: string; to: string; columns: { key: string; label: string }[]; rows: Record<string, string | number>[] }
+interface Report { kind: string; title: string; from: string; to: string; calendar?: 'jalali' | 'gregorian'; columns: { key: string; label: string }[]; rows: Record<string, string | number>[] }
 const today = () => new Date().toISOString().slice(0, 10);
 const monthsAgo = (m: number) => { const d = new Date(); d.setMonth(d.getMonth() - m); return d.toISOString().slice(0, 10); };
+const JALALI_MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
+const persianParts = new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn', { year: 'numeric', month: 'numeric', day: 'numeric', timeZone: 'UTC' });
+const jParts = (iso: string) => {
+  const p = persianParts.formatToParts(new Date(iso + 'T12:00:00Z'));
+  return { y: Number(p.find((x) => x.type === 'year')!.value), m: Number(p.find((x) => x.type === 'month')!.value), d: Number(p.find((x) => x.type === 'day')!.value) };
+};
+const addDays = (iso: string, n: number) => new Date(Date.parse(iso + 'T12:00:00Z') + n * 86_400_000).toISOString().slice(0, 10);
+/** First and last Gregorian day of the Jalali month that is `back` months before the current one. */
+function jalaliMonthRange(back: number): [string, string] {
+  let day = today();
+  for (let i = 0; i < back; i++) day = addDays(day, -jParts(day).d); // last day of the previous month
+  const start = addDays(day, 1 - jParts(day).d);
+  let end = start;
+  while (jParts(addDays(end, 1)).m === jParts(start).m) end = addDays(end, 1);
+  return [start, end];
+}
+
+function monthLabel(key: string, cal: 'jalali' | 'gregorian') {
+  const [y, m] = key.split('-').map(Number);
+  if (cal === 'jalali') return `${JALALI_MONTHS[m! - 1]} ${new Intl.NumberFormat('fa-IR', { useGrouping: false }).format(y!)}`;
+  return new Intl.DateTimeFormat('fa-IR-u-ca-gregory', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(key + '-15T12:00:00Z'));
+}
 
 export function Reports() {
   const [kind, setKind] = useState('appointments');
   const [from, setFrom] = useState(monthsAgo(3));
   const [to, setTo] = useState(today());
+  const [calendar, setCalendar] = useState<'jalali' | 'gregorian'>('jalali');
   const [r, setR] = useState<Report | null>(null);
   const [error, setError] = useState('');
-  const q = `from=${from}&to=${to}`;
+  const q = `from=${from}&to=${to}&calendar=${calendar}`;
+  const pick = (back: number) => { const [a, b] = jalaliMonthRange(back); setFrom(a); setTo(b > today() ? today() : b); };
   const load = useCallback(async () => {
     setError('');
     try { setR(await request<Report>('GET', `/clinic/reports/${kind}?${q}`)); } catch (e) { setR(null); setError((e as Error).message); }
@@ -165,7 +189,7 @@ export function Reports() {
   useEffect(() => { load(); }, [load]);
 
   const cell = (k: string, v: string | number) =>
-    k.endsWith('Rials') ? toman(Number(v)) : typeof v === 'number' ? fa(v) : k === 'month' ? new Intl.DateTimeFormat('fa-IR-u-ca-gregory', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(String(v) + '-15T12:00:00Z')) : String(v);
+    k.endsWith('Rials') ? toman(Number(v)) : typeof v === 'number' ? fa(v) : k === 'month' ? monthLabel(String(v), r?.calendar ?? 'gregorian') : String(v);
 
   return (
     <section className="card span2 report">
@@ -180,6 +204,13 @@ export function Reports() {
         <input id="rf" type="date" dir="ltr" value={from} max={to} onChange={(e) => setFrom(e.target.value)} />
         <label htmlFor="rt">تا</label>
         <input id="rt" type="date" dir="ltr" value={to} min={from} onChange={(e) => setTo(e.target.value)} />
+        <label htmlFor="rc">تقویم</label>
+        <select id="rc" value={calendar} onChange={(e) => setCalendar(e.target.value as 'jalali' | 'gregorian')}>
+          <option value="jalali">شمسی</option>
+          <option value="gregorian">میلادی</option>
+        </select>
+        <button type="button" className="link" onClick={() => pick(0)}>این ماه</button>
+        <button type="button" className="link" onClick={() => pick(1)}>ماه گذشته</button>
         <button type="button" className="secondary" disabled={!r} onClick={() => download(`/clinic/reports/${kind}?${q}&format=xlsx`, `mindos-${kind}.xlsx`).catch((e) => setError(e.message))}>دریافت Excel</button>
         <button type="button" className="secondary" disabled={!r} onClick={() => window.print()}>PDF / چاپ</button>
       </form>
