@@ -30,6 +30,8 @@ const activeTabs: Tab[] = [
   { path: '/messages', label: 'پیام‌ها', icon: 'message' },
   { path: '/profile', label: 'پروفایل', icon: 'user' },
 ];
+/** Pages that use the full width on a desktop screen; the rest keep a comfortable reading column. */
+const wide = ['/', '/therapists', '/contact'];
 const tabsFor = (stage: PatientStage) => (stage === 'active' ? activeTabs : startTabs);
 
 export function PatientShell() {
@@ -38,7 +40,16 @@ export function PatientShell() {
   const tabs = overview ? tabsFor(overview.stage) : [];
   return (
     <div className="shell patient">
-      <main className="content">
+      <nav className="bottom-nav" aria-label="منوی اصلی">
+        <div className="nav-brand"><span className="p-mark" aria-hidden="true"><Icon name="leaf" size={22} /></span><b>MindOS</b></div>
+        {tabs.map((t) => (
+          <button key={t.path} className={path === t.path ? 'active' : ''} onClick={() => navigate(t.path)} aria-current={path === t.path ? 'page' : undefined}>
+            <span className="pill"><Icon name={t.icon} /></span>{t.label}
+          </button>
+        ))}
+        <p className="nav-help">در شرایط اضطراری<br /><a href="tel:123">۱۲۳</a> اورژانس اجتماعی · <a href="tel:115">۱۱۵</a> اورژانس</p>
+      </nav>
+      <main className={'content' + (wide.includes(path) ? ' wide-page' : '')}>
         {path === '/profile' ? <Profile />
           : path === '/' ? <PatientHome overview={overview} />
           : path === '/request' ? <TherapyRequestWizard />
@@ -52,13 +63,6 @@ export function PatientShell() {
           : path.startsWith('/voice/') ? <VoiceRoom key={path} appointmentId={path.slice(7)} onExit={() => navigate('/appointments')} />
           : <NotFound />}
       </main>
-      <nav className="bottom-nav" aria-label="منوی اصلی">
-        {tabs.map((t) => (
-          <button key={t.path} className={path === t.path ? 'active' : ''} onClick={() => navigate(t.path)} aria-current={path === t.path ? 'page' : undefined}>
-            <span className="pill"><Icon name={t.icon} /></span>{t.label}
-          </button>
-        ))}
-      </nav>
     </div>
   );
 }

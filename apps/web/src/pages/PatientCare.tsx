@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Icon } from '../components/Icon';
+import { Icon, type IconName } from '../components/Icon';
 import { NotificationsBell } from '../components/Notifications';
+import { PathLine, type PathStep } from '../components/PathLine';
 import { SlotPicker } from '../components/SlotPicker';
+import { Symbol } from '../components/Symbol';
 import { ApiError, request } from '../lib/api';
 import {
-  apptStatusLabel, fmtDateTime, fmtDay, fmtTime, fmtToman, modeLabel, paymentLabel, supportAreaLabel, type Appointment, type Slot, type Therapist,
+  apptStatusLabel, fmtDateTime, fmtDay, fmtDayNum, fmtMonth, fmtRelativeDay, fmtTime, fmtToman, fmtWeekday, modeLabel, paymentLabel, supportAreaLabel, type Appointment, type Slot, type Therapist,
 } from '../lib/format';
 import { navigate } from '../lib/router';
 import { useSession } from '../lib/session';
 import { EMERGENCY_RESOURCES, horizonLabel, type Homework } from './PatientClinical';
-import { cancellationText, ClinicDetails, PreSessionChecklist, useClinicInfo } from './PreSessionForms';
+import { cancellationText, ClinicDetails, PreSessionChecklist, useClinicInfo, usePreSessionForms } from './PreSessionForms';
 
 interface Care { id: string; status: string; therapistMembershipId: string; therapistName: string | null }
 interface CareCase { id: string; careStatus: string; therapistName: string | null; unread: number; openHomework: number }
@@ -91,9 +93,42 @@ export function PatientHome({ overview }: { overview: PatientOverview | null }) 
 
 function EmergencyLine() {
   return (
-    <p className="p-privacy" style={{ justifyContent: 'center', marginTop: 18 }}>
+    <p className="p-privacy p-emergency">
       <Icon name="phone" size={15} />در شرایط اضطراری: اورژانس اجتماعی <a href="tel:123">۱۲۳</a> · اورژانس <a href="tel:115">۱۱۵</a>
     </p>
+  );
+}
+
+/** The day of a session as a calendar block: the number is the first thing the eye lands on. */
+function DateBlock({ iso, quiet }: { iso: string; quiet?: boolean }) {
+  return (
+    <span className={'date-block' + (quiet ? ' quiet' : '')} aria-hidden="true">
+      <b>{fmtDayNum(iso)}</b><span>{fmtMonth(iso)}</span>
+    </span>
+  );
+}
+
+/** Hero headline for a booked session: day and month large, everything else on one calm line. */
+function SessionHeadline({ a }: { a: Appointment }) {
+  return (
+    <>
+      <h2 className="hero-date">{fmtWeekday(a.start)} {fmtDayNum(a.start)} {fmtMonth(a.start)}</h2>
+      <p className="hero-meta">
+        <span><Icon name="clock" size={17} />ساعت {fmtTime(a.start)}</span>
+        <span><Icon name={a.mode === 'online' ? 'video' : 'pin'} size={17} />{modeLabel[a.mode] ?? a.mode}</span>
+        {a.therapistName && <span><Icon name="user" size={17} />{a.therapistName}</span>}
+      </p>
+    </>
+  );
+}
+
+function RowLink({ icon, tone = 'blue', title, hint, count, onClick }: { icon: IconName; tone?: 'blue' | 'green' | 'purple' | 'yellow' | 'pink'; title: string; hint?: string; count?: number; onClick: () => void }) {
+  return (
+    <button className="row-link" onClick={onClick}>
+      <span className={`row-ic ${tone}`}><Icon name={icon} size={20} /></span>
+      <span className="row-text"><b>{title}</b>{hint && <span>{hint}</span>}</span>
+      {count ? <span className="p-count" aria-hidden="true">{fa(count)}</span> : <Icon name="chevron" size={18} />}
+    </button>
   );
 }
 
@@ -102,49 +137,56 @@ function NewHome({ overview }: { overview: PatientOverview }) {
   const therapists = useTherapists();
   const hasCare = overview.care.some((c) => c.status === 'active');
   return (
-    <>
-      <div className="p-hero">
-        <span className="p-eyebrow"><Icon name="leaf" size={16} />قدم اول</span>
-        <h2>آماده‌اید مسیر درمان را شروع کنید؟</h2>
-        <p className="muted small">اولین جلسه را رزرو کنید. تا پیش از مهلت کلینیک می‌توانید زمانش را تغییر دهید.</p>
+    <div className="home">
+      <div className="p-hero home-hero">
+        <Symbol name="talk" />
+        <h2 className="hero-date">آماده‌اید مسیر درمان را شروع کنید؟</h2>
+        <p className="hero-meta">اولین جلسه را رزرو کنید. تا پیش از مهلت کلینیک می‌توانید زمانش را تغییر دهید.</p>
+        <PathLine label="قدم‌های شروع درمان" steps={[
+          { key: 'pick', label: 'انتخاب درمانگر', state: hasCare ? 'done' : 'now' },
+          { key: 'book', label: 'رزرو زمان', state: hasCare ? 'now' : 'next' },
+          { key: 'first', label: 'جلسه‌ی اول', state: 'next' },
+        ]} />
         <div className="p-actions">
-          <button className="primary" onClick={() => navigate(hasCare ? '/appointments' : '/request')}><Icon name="plus" size={18} />رزرو اولین جلسه</button>
+          <button className="primary" onClick={() => navigate(hasCare ? '/appointments' : '/request')}>رزرو اولین جلسه</button>
         </div>
       </div>
 
-      {!hasCare && (
-        <div className="card sand">
-          <div className="p-card-head"><span className="p-ic"><Icon name="help" /></span><h3>نمی‌دانید کدام درمانگر مناسب شماست؟</h3></div>
-          <p className="small sand-text">به چند سؤال کوتاه پاسخ دهید تا درمانگرهای مناسب را پیشنهاد کنیم.</p>
-          <button className="p-more" onClick={() => navigate('/request')}>شروع راهنما<Icon name="chevron" size={18} /></button>
-        </div>
-      )}
+      <div className="home-main">
+        {therapists && therapists.length > 0 && (
+          <>
+            <div className="p-section-title"><h3>درمانگران کلینیک</h3><button className="p-more" onClick={() => navigate('/therapists')}>همه<Icon name="chevron" size={18} /></button></div>
+            <div className="p-hscroll">
+              {therapists.slice(0, 6).map((t, i) => (
+                <article key={t.membershipId} className="p-therapist">
+                  <Avatar name={t.displayName} index={i} />
+                  <h4>{t.displayName ?? 'درمانگر'}</h4>
+                  {t.title && <p className="small muted">{t.title}</p>}
+                  <p className="small p-therapist-areas">{t.supportAreas.slice(0, 2).map((a) => supportAreaLabel[a]).join('، ')}</p>
+                  <p className="small muted">{t.sessionModes.map((m) => modeLabel[m]).join(' / ')}</p>
+                </article>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
 
-      {therapists && therapists.length > 0 && (
-        <>
-          <div className="p-section-title"><h3>درمانگران کلینیک</h3><button className="p-more" onClick={() => navigate('/therapists')}>همه<Icon name="chevron" size={18} /></button></div>
-          <div className="p-hscroll">
-            {therapists.slice(0, 6).map((t, i) => (
-              <article key={t.membershipId} className="p-therapist">
-                <Avatar name={t.displayName} index={i} />
-                <h4>{t.displayName ?? 'درمانگر'}</h4>
-                {t.title && <p className="small muted">{t.title}</p>}
-                <div className="p-tags">{t.supportAreas.slice(0, 2).map((a) => <span key={a} className="p-tag">{supportAreaLabel[a]}</span>)}</div>
-                <p className="small muted" style={{ marginTop: 8 }}>{t.sessionModes.map((m) => modeLabel[m]).join(' / ')}</p>
-              </article>
-            ))}
+      <div className="home-aside">
+        {!hasCare && (
+          <div className="card gentle with-symbol">
+            <div>
+              <h3>نمی‌دانید کدام درمانگر مناسب شماست؟</h3>
+              <p className="small sand-text">به چند سؤال کوتاه پاسخ دهید تا درمانگرهای مناسب را پیشنهاد کنیم.</p>
+              <button className="p-more" onClick={() => navigate('/request')}>شروع راهنما<Icon name="chevron" size={18} /></button>
+            </div>
+            <Symbol name="mind" />
           </div>
-        </>
-      )}
-
-      <button className="card p-card-link" onClick={() => navigate('/contact')}>
-        <div className="p-card-head" style={{ margin: 0 }}>
-          <span className="p-ic"><Icon name="building" /></span>
-          <h3>معرفی و ارتباط با کلینیک<br /><span className="small muted" style={{ fontWeight: 400 }}>خدمات، سؤالات متداول، تلفن و نشانی</span></h3>
-          <Icon name="chevron" size={18} />
+        )}
+        <div className="card rows">
+          <RowLink icon="building" tone="blue" title="معرفی و ارتباط با کلینیک" hint="خدمات، سؤالات متداول، تلفن و نشانی" onClick={() => navigate('/contact')} />
         </div>
-      </button>
-    </>
+      </div>
+    </div>
   );
 }
 
@@ -152,48 +194,50 @@ function NewHome({ overview }: { overview: PatientOverview }) {
 function PendingHome({ next }: { next: Appointment }) {
   const therapists = useTherapists();
   const clinic = useClinicInfo();
+  const { forms } = usePreSessionForms();
   const t = therapists?.find((x) => x.membershipId === next.therapistMembershipId);
+  const has = (k: string) => !!forms?.some((f) => f.kind === k);
+  const order: [string, string, boolean][] = [
+    ['consent', 'رضایت‌نامه', true], ['intake', 'فرم اولیه', has('intake')], ['gad7', 'پرسش‌نامه', has('gad7')], ['first', 'جلسه‌ی اول', false],
+  ];
+  const current = order.findIndex(([, , done]) => !done);
+  const steps: PathStep[] = order.map(([key, label, done], i) => ({ key, label, state: done ? 'done' : i === current ? 'now' : 'next' }));
   return (
-    <>
-      <div className="p-hero">
-        <span className="p-eyebrow"><Icon name="clock" size={16} />تا اولین جلسه</span>
-        <Countdown to={next.start} />
-        <div className="p-facts">
-          <Fact icon="calendar" label="تاریخ" value={fmtDay(next.start)} />
-          <Fact icon="clock" label="ساعت" value={fmtTime(next.start)} />
-          <Fact icon={next.mode === 'online' ? 'video' : 'pin'} label="نوع جلسه" value={modeLabel[next.mode] ?? next.mode} />
-          <Fact icon="user" label="درمانگر" value={next.therapistName ?? '—'} />
-        </div>
+    <div className="home">
+      <div className="p-hero home-hero">
+        <Symbol name="talk" />
+        <p className="hero-kicker">جلسه‌ی اول شما <Countdown to={next.start} /></p>
+        <SessionHeadline a={next} />
+        {next.status === 'pending_confirmation' && <p className="hero-note"><Icon name="info" size={16} />نوبت پس از تأیید درمانگر قطعی می‌شود.</p>}
+        {forms && <PathLine label="قدم‌ها تا جلسه‌ی اول" steps={steps} />}
         <SessionActions a={next} />
       </div>
 
-      {next.status === 'pending_confirmation' && (
-        <p className="p-privacy" style={{ margin: '0 0 14px' }}><Icon name="info" size={15} />نوبت پس از تأیید درمانگر قطعی می‌شود.</p>
-      )}
-      <PaymentCard a={next} />
-
-      {t && (
-        <div className="card">
-          <div className="p-therapist-full">
-            <Avatar name={t.displayName} index={0} small />
-            <div>
-              <h3 style={{ margin: 0 }}>{t.displayName}</h3>
-              {t.title && <p className="small muted" style={{ margin: 0 }}>{t.title}</p>}
-              <div className="p-tags">{t.supportAreas.slice(0, 3).map((a) => <span key={a} className="p-tag">{supportAreaLabel[a]}</span>)}</div>
-            </div>
-          </div>
-          {t.bio && <p className="small p-clamp" style={{ marginTop: 10 }}>{t.bio}</p>}
-        </div>
-      )}
-
-      <PreSessionChecklist />
-
-      <div className="card sand">
-        <div className="p-card-head"><span className="p-ic"><Icon name="info" /></span><h3>لغو و تغییر زمان</h3></div>
-        <p className="small sand-text">{cancellationText(clinic)}</p>
-        <button className="p-more" onClick={() => navigate('/appointments')}>تغییر زمان یا لغو<Icon name="chevron" size={18} /></button>
+      <div className="home-main">
+        <PaymentCard a={next} />
+        <PreSessionChecklist forms={forms} />
       </div>
-    </>
+
+      <div className="home-aside">
+        {t && (
+          <div className="card">
+            <div className="p-therapist-full">
+              <Avatar name={t.displayName} index={0} small />
+              <div>
+                <h3 style={{ margin: 0 }}>{t.displayName}</h3>
+                {t.title && <p className="small muted" style={{ margin: 0 }}>{t.title}</p>}
+              </div>
+            </div>
+            {t.bio && <p className="small" style={{ margin: '12px 0 0' }}>{t.bio}</p>}
+          </div>
+        )}
+        <div className="card sand">
+          <h3>لغو و تغییر زمان</h3>
+          <p className="small sand-text">{cancellationText(clinic)}</p>
+          <button className="p-more" onClick={() => navigate('/appointments')}>تغییر زمان یا لغو<Icon name="chevron" size={18} /></button>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -202,13 +246,8 @@ function Countdown({ to }: { to: string }) {
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, []);
   const left = Math.max(0, new Date(to).getTime() - now);
   const d = Math.floor(left / 86_400_000), h = Math.floor(left / 3_600_000) % 24, m = Math.floor(left / 60_000) % 60;
-  return (
-    <div className="p-countdown" role="timer" aria-label={`${fa(d)} روز و ${fa(h)} ساعت و ${fa(m)} دقیقه مانده`}>
-      <div><b>{fa(d)}</b><span>روز</span></div>
-      <div><b>{fa(h)}</b><span>ساعت</span></div>
-      <div><b>{fa(m)}</b><span>دقیقه</span></div>
-    </div>
-  );
+  const text = d > 0 ? `${fa(d)} روز${h > 0 ? ` و ${fa(h)} ساعت` : ''}` : h > 0 ? `${fa(h)} ساعت${m > 0 ? ` و ${fa(m)} دقیقه` : ''}` : `${fa(m)} دقیقه`;
+  return <span className="hero-count" role="timer">{text} مانده</span>;
 }
 
 // ---- stage 3: active patient ---------------------------------------------------------------
@@ -224,52 +263,75 @@ function ActiveHome({ overview }: { overview: PatientOverview }) {
   const goal = detail?.goals.find((g) => g.status === 'active');
   const unpaid = appointments.find((a) => a.paymentStatus === 'pending' && a.status !== 'cancelled');
 
+  // The path shows what really happened: the last sessions held, then the one that is booked.
+  const held = appointments.filter((a) => a.status === 'completed').sort((a, b) => a.start.localeCompare(b.start));
+  const short = (iso: string) => `${fmtDayNum(iso)} ${fmtMonth(iso)}`;
+  const steps: PathStep[] = [
+    ...held.slice(-3).map((a): PathStep => ({ key: a.id, label: short(a.start), state: 'done' })),
+    next ? { key: next.id, label: short(next.start), state: 'now' } : { key: 'next', label: 'جلسه‌ی بعد', state: 'next' },
+  ];
+
   return (
-    <>
-      <div className="p-hero">
-        <span className="p-eyebrow"><Icon name="calendar" size={16} />جلسه بعدی</span>
+    <div className="home">
+      <div className="p-hero home-hero">
+        <Symbol name="mind" />
         {next ? (
           <>
-            <h2>{fmtDay(next.start)}، ساعت {fmtTime(next.start)}</h2>
-            <p className="muted small">با {next.therapistName} · {modeLabel[next.mode]}{next.status === 'pending_confirmation' ? ' · در انتظار تأیید' : ''}</p>
+            <p className="hero-kicker">جلسه‌ی بعدی <span className="hero-count">{fmtRelativeDay(next.start)}</span></p>
+            <SessionHeadline a={next} />
+            {next.status === 'pending_confirmation' && <p className="hero-note"><Icon name="info" size={16} />در انتظار تأیید درمانگر</p>}
+            <PathLine label="جلسه‌های شما" steps={steps} />
             <SessionActions a={next} />
           </>
         ) : (
           <>
-            <h2>جلسه بعدی هنوز رزرو نشده است</h2>
-            <div className="p-actions"><button className="primary" onClick={() => navigate('/appointments')}><Icon name="plus" size={18} />رزرو جلسه</button></div>
+            <h2 className="hero-date">جلسه‌ی بعدی هنوز رزرو نشده است</h2>
+            <PathLine label="جلسه‌های شما" steps={steps} />
+            <div className="p-actions"><button className="primary" onClick={() => navigate('/appointments')}>رزرو جلسه</button></div>
           </>
         )}
       </div>
 
-      <div className="p-quick" role="group" aria-label="دسترسی سریع">
-        <button onClick={() => navigate('/appointments')}><span className="p-ic"><Icon name="plus" /></span>رزرو جلسه</button>
-        <button onClick={() => navigate('/memory')}><span className="p-ic"><Icon name="book" /></span>حافظه درمان</button>
-        <button onClick={() => navigate('/appointments')}><span className="p-ic"><Icon name="card" /></span>پرداخت</button>
-        <button onClick={() => navigate('/profile')}><span className="p-ic"><Icon name="user" /></span>پروفایل</button>
+      <div className="home-main">
+        {lastMemory && (
+          <figure className="p-quote with-symbol">
+            <blockquote className="pre">{lastMemory.content}</blockquote>
+            <Symbol name="untangle" />
+            <figcaption>
+              <span>یادداشت درمانگر از جلسه‌ی {fmtDay(lastMemory.sessionStart)}</span>
+              <button className="p-more" onClick={() => navigate('/memory')}>حافظه درمان<Icon name="chevron" size={18} /></button>
+            </figcaption>
+          </figure>
+        )}
+        {homework && <HomeworkPreview h={homework} />}
+        {!lastMemory && (
+          <div className="card soft with-symbol">
+            <div>
+              <h3>حافظه درمان</h3>
+              <p className="small muted" style={{ margin: 0 }}>نکته‌هایی که درمانگرتان بعد از جلسه‌ها به اشتراک بگذارد اینجا جمع می‌شود.</p>
+            </div>
+            <Symbol name="brain" />
+          </div>
+        )}
+        <p className="p-privacy"><Icon name="lock" size={15} />یادداشت‌ها و تمرین‌ها را فقط شما و درمانگرتان می‌بینید</p>
       </div>
 
-      {homework && <HomeworkPreview h={homework} />}
-
-      <div className="card soft">
-        <div className="p-card-head"><span className="p-ic"><Icon name="book" /></span><h3>حافظه درمان</h3></div>
-        {goal && <div className="p-kv"><span>هدف فعلی · {horizonLabel[goal.horizon]}</span><b>{goal.title}</b></div>}
-        {lastMemory && <div className="p-kv"><span>آخرین جلسه · {fmtDay(lastMemory.sessionStart)}</span><b className="p-clamp">{lastMemory.content}</b></div>}
-        {!goal && !lastMemory && <p className="small muted">نکته‌هایی که درمانگرتان بعد از جلسه‌ها به اشتراک بگذارد اینجا جمع می‌شود.</p>}
-        <div className="p-actions"><button className="primary" onClick={() => navigate('/memory')}>مشاهده حافظه درمان</button></div>
-        <p className="p-privacy"><Icon name="lock" size={15} />فقط شما و درمانگرتان می‌بینید</p>
-      </div>
-
-      <button className="card p-card-link" onClick={() => navigate('/messages')}>
-        <div className="p-card-head" style={{ margin: 0 }}>
-          <span className="p-ic"><Icon name="message" /></span>
-          <h3>پیام‌ها<br /><span className="small muted" style={{ fontWeight: 400 }}>{unread > 0 ? `${fa(unread)} پیام تازه از درمانگر یا کلینیک` : 'پیام تازه‌ای ندارید'}</span></h3>
-          {unread > 0 ? <span className="p-count" aria-hidden="true">{fa(unread)}</span> : <Icon name="chevron" size={18} />}
+      <div className="home-aside">
+        {unpaid && <PaymentCard a={unpaid} />}
+        {goal && (
+          <button className="card goal-card with-symbol" onClick={() => navigate('/memory?tab=goals')}>
+            <span><span className="small muted">هدف {horizonLabel[goal.horizon]}</span><b>{goal.title}</b></span>
+            <Symbol name="growth" />
+          </button>
+        )}
+        <div className="card rows" role="group" aria-label="دسترسی سریع">
+          <RowLink icon="message" tone="purple" title="پیام‌ها" hint={unread > 0 ? `${fa(unread)} پیام تازه` : 'پیام تازه‌ای ندارید'} count={unread} onClick={() => navigate('/messages')} />
+          <RowLink icon="plus" tone="blue" title="رزرو جلسه‌ی دیگر" onClick={() => navigate('/appointments')} />
+          <RowLink icon="activity" tone="green" title="ثبت حال امروز" onClick={() => navigate('/memory?tab=mood')} />
+          <RowLink icon="card" tone="yellow" title="پرداخت‌ها" onClick={() => navigate('/appointments')} />
         </div>
-      </button>
-
-      {unpaid && <PaymentCard a={unpaid} />}
-    </>
+      </div>
+    </div>
   );
 }
 
@@ -278,21 +340,21 @@ function HomeworkPreview({ h }: { h: Homework }) {
   const total = h.checklist.length;
   const daysLeft = h.dueAt ? Math.ceil((new Date(h.dueAt).getTime() - Date.now()) / 86_400_000) : null;
   return (
-    <div className="card">
+    <div className="card homework">
       <div className="p-card-head">
-        <span className="p-ic"><Icon name="pen" /></span><h3>تمرین فعال</h3>
-        {daysLeft !== null && daysLeft >= 0 && <span className="p-chip wait"><Icon name="clock" size={14} />{daysLeft === 0 ? 'مهلت: امروز' : `${fa(daysLeft)} روز مانده`}</span>}
+        <Symbol name="workbook" size={44} />
+        <h3>{h.title}</h3>
+        {daysLeft !== null && daysLeft >= 0 && <span className="p-chip wait">{daysLeft === 0 ? 'مهلت: امروز' : `${fa(daysLeft)} روز مانده`}</span>}
       </div>
-      <p style={{ fontWeight: 500, margin: 0 }}>{h.title}</p>
+      {h.instructions && <p className="small muted p-clamp">{h.instructions}</p>}
       {h.kind === 'checklist' && total > 0 && (
-        <>
-          <div className="p-progress" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} aria-label="پیشرفت تمرین">
-            <i style={{ width: `${(done / total) * 100}%` }} />
-          </div>
-          <p className="small muted" style={{ margin: 0 }}>{fa(done)} از {fa(total)} مورد انجام شده</p>
-        </>
+        <ul className="ticks" aria-label={`${fa(done)} از ${fa(total)} مورد انجام شده`}>
+          {h.checklist.map((item, i) => (
+            <li key={i} className={h.progress[i] ? 'done' : ''}><span className="p-tick" aria-hidden="true"><Icon name="check" size={14} /></span>{item}</li>
+          ))}
+        </ul>
       )}
-      <button className="p-more" onClick={() => navigate('/memory')}>{h.status === 'assigned' ? 'شروع تمرین' : 'ادامه تمرین'}<Icon name="chevron" size={18} /></button>
+      <button className="secondary" onClick={() => navigate('/memory?tab=homework')}>{h.status === 'assigned' ? 'شروع تمرین' : 'ادامه تمرین'}</button>
     </div>
   );
 }
@@ -314,7 +376,7 @@ function PaymentCard({ a }: { a: Appointment }) {
   return (
     <div className="card sand">
       <div className="p-card-head">
-        <span className="p-ic"><Icon name="card" /></span><h3>پرداخت جلسه<br /><span className="small sand-text" style={{ fontWeight: 400 }}>{fmtDay(a.start)}</span></h3>
+        <h3>پرداخت جلسه<br /><span className="small sand-text" style={{ fontWeight: 400 }}>{fmtDay(a.start)}</span></h3>
         <b className="sand-text">{fmtToman(a.feeRials)}</b>
       </div>
       <p className="small sand-text" style={{ margin: 0 }}>نوبت با پرداخت قطعی می‌شود.</p>
@@ -323,14 +385,9 @@ function PaymentCard({ a }: { a: Appointment }) {
   );
 }
 
-function Fact({ icon, label, value }: { icon: 'calendar' | 'clock' | 'video' | 'pin' | 'user'; label: string; value: string }) {
-  return <div className="p-fact"><Icon name={icon} size={18} /><div><span>{label}</span><b>{value}</b></div></div>;
-}
-
-/** Initials, skipping honorifics, joined with a ZWNJ so Persian letters don't connect. */
+/** First letter of the name, skipping honorifics. One letter: two Persian initials side by side read as a broken word. */
 function initials(name: string | null) {
-  const words = (name ?? '').replace(/^(دکتر|دکتـر|Dr\.?)\s+/, '').trim().split(/\s+/).filter(Boolean);
-  return words.slice(0, 2).map((w) => w[0]).join('\u200c') || '؟';
+  return (name ?? '').replace(/^(دکتر|دکتـر|Dr\.?)\s+/, '').trim()[0] ?? '؟';
 }
 function Avatar({ name, index, small }: { name: string | null; index: number; small?: boolean }) {
   return <span className={`p-avatar t${index % 3}${small ? ' sm' : ''}`} aria-hidden="true">{initials(name)}</span>;
@@ -348,13 +405,17 @@ export function TherapistDirectory() {
   return (
     <section>
       <h2>درمانگران</h2>
-      <div className="card sand">
-        <div className="p-card-head"><span className="p-ic"><Icon name="help" /></span><h3>راهنمای انتخاب درمانگر</h3></div>
-        <p className="small sand-text">با چند سؤال کوتاه، درمانگرهایی را که برای شما مناسب‌ترند پیشنهاد می‌کنیم.</p>
+      <div className="card gentle guide">
+        <div>
+          <h3>راهنمای انتخاب درمانگر</h3>
+          <p className="small sand-text" style={{ margin: 0 }}>با چند سؤال کوتاه، درمانگرهایی را که برای شما مناسب‌ترند پیشنهاد می‌کنیم.</p>
+        </div>
         <button className="p-more" onClick={() => navigate('/request')}>شروع راهنما<Icon name="chevron" size={18} /></button>
+        <Symbol name="talk" />
       </div>
       {therapists === null && <p className="muted" role="status">در حال بارگذاری…</p>}
       {therapists?.length === 0 && <p className="muted">فعلاً درمانگری برای نمایش نیست.</p>}
+      <div className="directory">
       {therapists?.map((t, i) => (
         <article key={t.membershipId} className="card">
           <div className="p-therapist-full">
@@ -372,6 +433,7 @@ export function TherapistDirectory() {
           {t.acceptingNewPatients !== false && <button className="secondary block" style={{ marginTop: 12 }} onClick={() => navigate('/request')}>رزرو جلسه</button>}
         </article>
       ))}
+      </div>
     </section>
   );
 }
@@ -384,7 +446,7 @@ export function ClinicContact() {
       <h2>کلینیک</h2>
       {info ? <ClinicDetails info={info} /> : <p className="muted" role="status">در حال بارگذاری…</p>}
       <div className="card">
-        <div className="p-card-head"><span className="p-ic"><Icon name="alert" /></span><h3>شماره‌های اضطراری</h3></div>
+        <h3>شماره‌های اضطراری</h3>
         <p className="small muted" style={{ margin: 0 }}>اگر در خطر هستید یا به آسیب زدن به خود فکر می‌کنید، منتظر نمانید:</p>
         {EMERGENCY_RESOURCES.map((r) => (
           <div key={r.phone} className="p-row"><div><b>{r.label}</b></div><a href={`tel:${r.phone}`}>{r.phone.replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]!)}</a></div>
@@ -428,6 +490,11 @@ export function TherapyRequestWizard() {
 
   return (
     <section>
+      {step < 4 && (
+        <div className="wizard-steps" role="progressbar" aria-valuemin={1} aria-valuemax={3} aria-valuenow={step} aria-label={`قدم ${fa(step)} از ${fa(3)}`}>
+          {[1, 2, 3].map((n) => <i key={n} className={n <= step ? 'on' : ''} />)}
+        </div>
+      )}
       {step === 1 && (
         <>
           <h2>در چه زمینه‌ای دنبال حمایت هستید؟</h2>
@@ -578,10 +645,13 @@ export function PatientAppointments() {
       <h3 className="mt">پیش رو</h3>
       {upcoming.length === 0 && <p className="muted">نوبتی ندارید.</p>}
       {upcoming.map((a) => (
-        <div key={a.id} className="card">
-          <p><strong>{fmtDateTime(a.start)}</strong></p>
-          <p className="small">{a.therapistName} · {modeLabel[a.mode]} · <span className="badge">{apptStatusLabel[a.status]}</span>
-            {a.paymentStatus !== 'not_required' && <> · {paymentLabel[a.paymentStatus]}</>}</p>
+        <div key={a.id} className="card appt">
+          <DateBlock iso={a.start} />
+          <div className="appt-body">
+            <h4>{fmtWeekday(a.start)}، ساعت {fmtTime(a.start)}<span className="visually-hidden"> {fmtDay(a.start)}</span></h4>
+            <p className="small muted">{a.therapistName} · {modeLabel[a.mode]}{a.paymentStatus !== 'not_required' && ` · ${paymentLabel[a.paymentStatus]}`}</p>
+          </div>
+          <span className={'p-chip ' + (a.status === 'pending_confirmation' ? 'wait' : 'ok')}>{apptStatusLabel[a.status]}</span>
           <div className="row">
             {canEnterVoice(a) && <button className="primary" onClick={() => navigate(`/voice/${a.id}`)}>ورود به جلسه‌ی آنلاین</button>}
             {a.paymentStatus === 'pending' && <button className="primary" disabled={busy} onClick={() => pay(a)}>پرداخت {fmtToman(a.feeRials)}</button>}
@@ -593,12 +663,20 @@ export function PatientAppointments() {
         </div>
       ))}
 
-      {past.length > 0 && <h3 className="mt">گذشته</h3>}
-      {past.map((a) => (
-        <div key={a.id} className="card muted-card">
-          <p className="small">{fmtDateTime(a.start)} · {a.therapistName} · {a.cancelReason === 'rescheduled' ? 'جابه‌جا شد' : apptStatusLabel[a.status]}{a.lateCancellation ? ' (لغو دیرهنگام)' : ''}</p>
-        </div>
-      ))}
+      {past.length > 0 && (
+        <>
+          <h3 className="mt">گذشته</h3>
+          <div className="card rows">
+            {past.map((a) => (
+              <div key={a.id} className="appt past">
+                <DateBlock iso={a.start} quiet />
+                <div className="appt-body"><h4>{fmtWeekday(a.start)}، ساعت {fmtTime(a.start)}<span className="visually-hidden"> {fmtDay(a.start)}</span></h4><p className="small muted">{a.therapistName}</p></div>
+                <span className="small muted">{a.cancelReason === 'rescheduled' ? 'جابه‌جا شد' : apptStatusLabel[a.status]}{a.lateCancellation ? ' (لغو دیرهنگام)' : ''}</span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
     </section>
   );
 }

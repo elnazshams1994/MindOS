@@ -35,15 +35,15 @@ export function ClinicDetails({ info }: { info: ClinicInfo }) {
   const hasContact = info.phone || info.address || info.hours;
   return (
     <>
-      <div className="card">
-        <div className="p-card-head"><span className="p-ic"><Icon name="building" /></span><h3>{info.name}</h3></div>
+      <div className="card clinic-about">
+        <div className="p-card-head"><h3>{info.name}</h3></div>
         {info.about ? <p className="small pre" style={{ margin: 0 }}>{info.about}</p>
           : <p className="small muted" style={{ margin: 0 }}>کلینیک هنوز معرفی‌نامه‌ای ننوشته است.</p>}
         {info.services.length > 0 && <div className="p-tags" style={{ marginTop: 10 }}>{info.services.map((s) => <span key={s} className="p-tag">{s}</span>)}</div>}
       </div>
       {hasContact && (
         <div className="card">
-          <div className="p-card-head"><span className="p-ic"><Icon name="phone" /></span><h3>راه‌های ارتباط</h3></div>
+          <div className="p-card-head"><h3>راه‌های ارتباط</h3></div>
           {info.phone && <div className="p-row"><Icon name="phone" size={18} /><div><b>تلفن کلینیک</b></div><a dir="ltr" href={`tel:${info.phone.replace(/[\s-]/g, '')}`}>{faDigits(info.phone)}</a></div>}
           {info.hours && <div className="p-row"><Icon name="clock" size={18} /><div><b>ساعات پاسخ‌گویی</b><span className="small muted">{info.hours}</span></div></div>}
           {info.address && (
@@ -54,12 +54,12 @@ export function ClinicDetails({ info }: { info: ClinicInfo }) {
         </div>
       )}
       <div className="card sand">
-        <div className="p-card-head"><span className="p-ic"><Icon name="info" /></span><h3>لغو و تغییر زمان</h3></div>
+        <div className="p-card-head"><h3>لغو و تغییر زمان</h3></div>
         <p className="small sand-text" style={{ margin: 0 }}>{cancellationText(info)}</p>
       </div>
       {info.faq.length > 0 && (
         <div className="card">
-          <div className="p-card-head"><span className="p-ic"><Icon name="help" /></span><h3>سؤالات متداول</h3></div>
+          <div className="p-card-head"><h3>سؤالات متداول</h3></div>
           {info.faq.map((f, i) => (
             <details key={i} className="p-faq"><summary>{f.q}</summary><p className="small pre">{f.a}</p></details>
           ))}
@@ -156,8 +156,7 @@ export const GAD7_OPTIONS = ['اصلاً', 'چند روز', 'بیش از نیم�
 const gad7BandLabel: Record<string, string> = { minimal: 'کم', mild: 'خفیف', moderate: 'متوسط', severe: 'شدید' };
 
 /** Pending dashboard: what to do before the first session. Consent is already given to reach the panel. */
-export function PreSessionChecklist() {
-  const { forms } = usePreSessionForms();
+export function PreSessionChecklist({ forms }: { forms: PreSessionForm[] | null }) {
   if (!forms) return null;
   const has = (k: string) => forms.some((f) => f.kind === k);
   const items = [
@@ -169,11 +168,8 @@ export function PreSessionChecklist() {
   return (
     <div className="card">
       <div className="p-card-head">
-        <span className="p-ic"><Icon name="clipboard" /></span><h3>قبل از جلسه</h3>
+        <h3>قبل از جلسه</h3>
         <span className={'p-chip ' + (done === items.length ? 'ok' : 'wait')}>{fa(done)} از {fa(items.length)}</span>
-      </div>
-      <div className="p-progress" role="progressbar" aria-valuemin={0} aria-valuemax={items.length} aria-valuenow={done} aria-label="پیشرفت آماده‌سازی">
-        <i style={{ width: `${(done / items.length) * 100}%` }} />
       </div>
       {items.map((i) => (
         <button key={i.key} className="p-check" onClick={() => navigate(i.to)} disabled={i.key === 'consent'}>

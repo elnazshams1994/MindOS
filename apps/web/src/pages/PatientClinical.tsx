@@ -53,7 +53,10 @@ type MemoryTab = typeof memoryTabs[number][0];
 const fa = (n: number) => new Intl.NumberFormat('fa-IR').format(n);
 
 export function PatientMemory() {
-  const [tab, setTab] = useState<MemoryTab>('path');
+  const [tab, setTab] = useState<MemoryTab>(() => {
+    const t = new URLSearchParams(location.search).get('tab');
+    return memoryTabs.find(([k]) => k === t)?.[0] ?? 'path';
+  });
   const cases = useMyCases();
   const [caseId, setCaseId] = useState<string | null>(null);
   const [data, setData] = useState<MyCare | null>(null);
@@ -82,7 +85,7 @@ export function PatientMemory() {
             <>
               {data.goals.some((g) => g.status === 'active') && (
                 <div className="card">
-                  <div className="p-card-head"><span className="p-ic"><Icon name="target" /></span><h3>اهداف فعلی</h3></div>
+                  <div className="p-card-head"><h3>اهداف فعلی</h3></div>
                   {data.goals.filter((g) => g.status === 'active').map((g) => (
                     <div key={g.id} className="p-goal"><div><b>{g.title}</b><small>{horizonLabel[g.horizon]}</small></div></div>
                   ))}
@@ -96,7 +99,7 @@ export function PatientMemory() {
                     {memory.map((m, i) => (
                       <article key={m.id} className={'p-tl' + (i === 0 ? ' now' : '')}>
                         <span className="date">{fmtDay(m.sessionStart)}</span>
-                        <p className="pre">{m.content}</p>
+                        <p className="pre p-note">{m.content}</p>
                         <span className="p-approved"><Icon name="shield" size={14} />تأییدشده توسط درمانگر</span>
                       </article>
                     ))}
@@ -240,7 +243,7 @@ export function EmergencyNotice({ resources, strong }: { resources: Resource[]; 
       {strong ? <p><strong>اگر در خطر هستید یا به آسیب زدن به خود فکر می‌کنید، همین حالا تماس بگیرید:</strong></p>
         : <p className="small">پیام‌ها همیشه فوری خوانده نمی‌شوند. در شرایط اضطراری تماس بگیرید:</p>}
       <div className="row">
-        {resources.map((r) => <a key={r.phone} className="chip" href={`tel:${r.phone}`}>{r.label} · <span dir="ltr">{r.phone}</span></a>)}
+        {resources.map((r) => <a key={r.phone} className="chip" href={`tel:${r.phone}`}>{r.label} <b dir="ltr">{r.phone.replace(/\d/g, (d) => fa(Number(d)))}</b></a>)}
       </div>
     </div>
   );

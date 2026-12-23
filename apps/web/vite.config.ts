@@ -20,8 +20,8 @@ export default defineConfig({
         dir: 'rtl',
         start_url: '/',
         display: 'standalone',
-        background_color: '#f6f8f7',
-        theme_color: '#3f7d74',
+        background_color: '#ffffff',
+        theme_color: '#3b506d',
         icons: [
           { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' },
           { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
