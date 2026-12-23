@@ -71,13 +71,23 @@ export async function platformRoutes(app: FastifyInstance) {
     return ok({ tenantId, status });
   });
 
-  app.get('/platform/health', P, async (req) => tx(req, async (c) => {
+  const health = async (c: pg.PoolClient) => {
     const h = (await c.query<{ j: Record<string, unknown> }>(`select app.platform_health() as j`)).rows[0]!.j;
     const b = (await c.query<{ j: Record<string, unknown> }>(`select app.platform_backup_status() as j`)).rows[0]!.j;
     // Background jobs (may run in a separate worker process): a stale job means reminders, AI or retention have stopped.
     const jobs = (await c.query(`select job, instance, last_ok_at as "lastOkAt", last_error_at as "lastErrorAt", last_error_type as "lastErrorType", stale from app.jobs_status()`)).rows;
-    return ok({ ...h, backup: b, jobs, engines: { stt: !!deps.ai.stt, llm: !!deps.ai.llm }, turnConfigured: deps.config.turnUrls.length > 0,
-      uptimeSeconds: Math.round(process.uptime()) });
+    return { ...h, backup: b, jobs, engines: { stt: !!deps.ai.stt, llm: !!deps.ai.llm }, turnConfigured: deps.config.turnUrls.length > 0,
+      uptimeSeconds: Math.round(process.uptime()) };
+  };
+
+  app.get('/platform/health', P, async (req) => tx(req, async (c) => ok(await health(c))));
+
+  // The panel's first page. The role is read from the database; each function checks it again.
+  app.get('/platform/dashboard', P, async (req) => tx(req, async (c) => {
+    const owner = (await c.query<{ o: boolean }>(`select app.is_platform('platform_owner') as o`)).rows[0]!.o;
+    const d = (await c.query<{ j: Record<string, unknown> }>(
+      owner ? `select app.platform_owner_dashboard() as j` : `select app.platform_support_dashboard() as j`)).rows[0]!.j;
+    return ok({ role: owner ? 'platform_owner' : 'platform_support', [owner ? 'owner' : 'support']: d, health: await health(c) });
   }));
 
   // ---- Recording / STT / AI: on only with a recorded legal + clinical approval (the database enforces it) ----

@@ -117,10 +117,11 @@ Same tokens, type and icons as the patient panel (tokens now live on `:root`, so
 
 - **Frame** — `components/StaffFrame.tsx` for therapist, reception, clinic manager and platform panels. ≥ 1000px: 252px white sidebar (logo, clinic · role, icon + label items, logout at the bottom). Below: sticky top bar with logo and logout, and a sideways-scrolling row of section pills; the current section is scrolled into view.
 - **Page title** — every section opens with an H1 (22px / 700) naming it, so people always know where they are.
-- **Nav icons** — داشبورد `dashboard` · مراجعان `folder` · برنامه `calendar` · درخواست‌ها `inbox` · ساعات کاری `clock` · پروفایل `user` · ثبت نوبت `calendarPlus` · گزارش‌ها `chart` · درمانگران `users` · کارکنان `briefcase` · حریم خصوصی `shield` · تنظیمات `sliders`. Platform: کلینیک‌ها `building` · هشدارها `bell` · وضعیت فنی `activity` · دسترسی پشتیبانی `key`.
+- **Nav icons** — داشبورد `dashboard` · مراجعان `folder` · برنامه `calendar` · درخواست‌ها `inbox` · ساعات کاری `clock` · پروفایل `user` · ثبت نوبت `calendarPlus` · گزارش‌ها `chart` · درمانگران `users` · کارکنان `briefcase` · حریم خصوصی `shield` · تنظیمات `sliders`. Platform: داشبورد `dashboard` · کلینیک‌ها `building` · هشدارها `bell` · وضعیت فنی `activity` · دسترسی پشتیبانی `key`.
 - **Grid** — cards in an auto-fit grid (min 320px), 16px gap, cards with a hairline.
 - **Tables** — 13px muted header, quiet row lines, row hover; a table never squeezes: its card scrolls sideways (min table width 560px).
 - **Widgets** — big number in `--primary-strong` (32px / 700), label beside it, detail lines in 14px.
+- **Platform dashboards** — `pages/PlatformDashboard.tsx`, first page of the platform panel. Both roles: «نیاز به رسیدگی» first, then service status (icon + text). Owner: clinics, sessions, patients, eight weekly columns (oldest at the right), clinics to follow up, team. Support: own open requests and clinics with technical trouble, each with a shortcut to request access. No clinical data and no money.
 - **Alerts** — operational alerts on `--sand-50` / `--sand-ink`; crisis only in `--danger` with the alert icon and text, never colour alone.
 - **AI drafts** — dashed `--sand` border on `--sand-50` with the label «پیش‌نویس هوش مصنوعی». Not lilac: that colour marks the therapist's own words.
 - **Voice room** — hero-style gradient stage, mic / mic-off icons on the mute button, end call in `--danger`, privacy line in the lobby.

@@ -5,21 +5,17 @@ import { useSession } from '../lib/session';
 import { Icon } from '../components/Icon';
 import { StaffFrame, type NavItem } from '../components/StaffFrame';
 import { scopeLabel } from './Manager';
+import { jobName, PlatformDashboard, type Health } from './PlatformDashboard';
 import { MfaGate, PlatformStaff } from './PlatformStaff';
 
 /** Platform owner / support. No clinic membership and no clinical access: tenants, technical status, support grants. */
 interface Tenant { id: string; slug: string; name: string; status: string; createdAt: string; managers: number; therapists: number; reception: number; patients: number; lastActivity: string | null }
-interface Health {
-  migrations: string[]; notifications: { pending: number; failed24h: number; sent24h: number }; aiJobs: { queued: number; running: number; failed7d: number };
-  voice: { live: number }; retention: { lastRun: string | null; purged30d: number }; tenants: Record<string, number> | null;
-  engines: { stt: boolean; llm: boolean }; turnConfigured: boolean; uptimeSeconds: number;
-  backup: { lastFull: { at: string; status: string } | null; lastRestoreTest: { at: string; status: string; seconds: number } | null; openAlerts: number; criticalAlerts: number };
-}
 interface SupportReq { id: string; tenantId: string; tenantName: string; ticketRef: string; scope: string; durationMinutes: number; status: string; expiresAt: string | null; active: boolean; createdAt: string }
 
 const tenantStatus: Record<string, string> = { trial: 'آزمایشی', active: 'فعال', suspended: 'معلق', archived: 'بایگانی' };
 
 const PLATFORM_TABS: NavItem[] = [
+  { key: 'dashboard', label: 'داشبورد', icon: 'dashboard' },
   { key: 'tenants', label: 'کلینیک‌ها', icon: 'building' }, { key: 'alerts', label: 'هشدارهای امنیتی', icon: 'bell' },
   { key: 'health', label: 'وضعیت فنی', icon: 'activity' }, { key: 'support', label: 'دسترسی پشتیبانی', icon: 'key' },
 ];
@@ -29,14 +25,17 @@ export const PlatformShell = () => <MfaGate><PlatformPanel /></MfaGate>;
 function PlatformPanel() {
   const { me, logout } = useSession();
   const owner = me?.platformRole === 'platform_owner';
-  const [tab, setTab] = useState('tenants');
+  const [tab, setTab] = useState('dashboard');
+  const [supportTenant, setSupportTenant] = useState('');
+  const go = (key: string, tenantId = '') => { setSupportTenant(tenantId); setTab(key); window.scrollTo(0, 0); };
   return (
-    <StaffFrame context={`پنل پلتفرم · ${owner ? 'مالک پلتفرم' : 'پشتیبانی'}`} items={owner ? [...PLATFORM_TABS, { key: 'staff', label: 'کارکنان پلتفرم', icon: 'users' }] : PLATFORM_TABS} current={tab} onSelect={setTab} onLogout={logout}
+    <StaffFrame context={`پنل پلتفرم · ${owner ? 'مالک پلتفرم' : 'پشتیبانی'}`} items={owner ? [...PLATFORM_TABS, { key: 'staff', label: 'کارکنان پلتفرم', icon: 'users' }] : PLATFORM_TABS} current={tab} onSelect={go} onLogout={logout}
       notice={<p className="note small with-icon"><Icon name="lock" size={16} />این پنل به هیچ داده‌ی بالینی (پرونده، پیام، متن جلسه، صدا) دسترسی ندارد.</p>}>
         <div className="grid">
+          {tab === 'dashboard' && <PlatformDashboard go={go} />}
           {tab === 'tenants' && <Tenants owner={owner} />}
           {tab === 'health' && <PlatformHealth />}
-          {tab === 'support' && <Support />}
+          {tab === 'support' && <Support initialTenant={supportTenant} />}
           {tab === 'staff' && <PlatformStaff />}
           {tab === 'alerts' && <Alerts owner={owner} />}
         </div>
@@ -131,6 +130,13 @@ function PlatformHealth() {
         <p className="small">در جریان: {fa(h.voice.live)} · TURN: {h.turnConfigured ? 'پیکربندی شده' : 'پیکربندی نشده'}</p>
       </section>
       <section className="card widget">
+        <h3>کارهای پس‌زمینه</h3>
+        {h.jobs.length === 0 && <p className="small">هنوز اجرا نشده</p>}
+        {h.jobs.map((j) => (
+          <p key={j.job} className={j.stale ? 'small error' : 'small'}>{jobName[j.job] ?? j.job}: {j.stale ? 'عقب افتاده' : 'منظم'} · آخرین اجرای موفق: {j.lastOkAt ? fmtDateTime(j.lastOkAt) : '—'}</p>
+        ))}
+      </section>
+      <section className="card widget">
         <h3>پشتیبان‌گیری</h3>
         <p className="small">آخرین پشتیبان کامل: {h.backup.lastFull ? `${fmtDateTime(h.backup.lastFull.at)} — ${h.backup.lastFull.status === 'succeeded' ? 'موفق' : 'ناموفق'}` : 'هنوز ثبت نشده'}</p>
         <p className="small">آخرین تست بازیابی: {h.backup.lastRestoreTest ? `${fmtDateTime(h.backup.lastRestoreTest.at)} — ${h.backup.lastRestoreTest.status === 'succeeded' ? 'موفق' : 'ناموفق'} (${fa(h.backup.lastRestoreTest.seconds)} ثانیه)` : 'هنوز انجام نشده'}</p>
@@ -146,10 +152,10 @@ function PlatformHealth() {
   );
 }
 
-function Support() {
+function Support({ initialTenant }: { initialTenant: string }) {
   const [list, setList] = useState<SupportReq[]>([]);
   const [tenants, setTenants] = useState<Tenant[]>([]);
-  const [f, setF] = useState({ tenantId: '', ticketRef: '', reason: '', scope: 'settings', durationMinutes: 30 });
+  const [f, setF] = useState({ tenantId: initialTenant, ticketRef: '', reason: '', scope: 'settings', durationMinutes: 30 });
   const [view, setView] = useState<{ title: string; data: unknown } | null>(null);
   const [error, setError] = useState('');
   const load = useCallback(async () => {

@@ -266,3 +266,73 @@ describe('data-subject rights', () => {
 });
 
 void idem;
+
+describe('platform dashboards', () => {
+  const PRIVATE = /"(patientId|phone|email|firstName|lastName|amount\w*|paid\w*|fee\w*)"|\+98/;
+
+  it('owner: growth, weekly sessions and clinics to follow up, as counts only', async () => {
+    const th = await setupTherapist(t);
+    const p = await newPatient(t);
+    const care = await activeCare(t, p, th, 0);
+    const owner = await platformUser('platform_owner');
+    const get = async () => (await api(t, owner).get('/platform/dashboard')).json().data;
+    const before = await get();
+    // A session held 40 days ago belongs to the previous month and to one of the eight weekly blocks.
+    await t.admin.query(`update appointments set status = 'completed', period = tstzrange(now() - interval '40 days', now() - interval '40 days' + interval '50 minutes') where id = $1`, [care.appointmentId]);
+    const slug = 'dash-' + newPhone().slice(-7);
+    const { tenantId } = (await api(t, owner).post('/platform/tenants', { slug, name: 'کلینیک بی‌درمانگر', managerPhone: '0' + newPhone().slice(3) })).json().data;
+
+    const res = await api(t, owner).get('/platform/dashboard');
+    expect(res.statusCode).toBe(200);
+    const d = res.json().data;
+    expect(Object.keys(d).sort()).toEqual(['health', 'owner', 'role']);
+    expect(d.owner.sessions.prev30d).toBe(before.owner.sessions.prev30d + 1);
+    expect(d.owner.sessions.last30d).toBe(before.owner.sessions.last30d);
+    expect(d.owner.sessions.weekly).toHaveLength(8);
+    const sum = (x: typeof d) => x.owner.sessions.weekly.reduce((n: number, w: { count: number }) => n + w.count, 0);
+    expect(sum(d)).toBe(sum(before) + 1);
+    expect(d.owner.sessions.weekly[2].count).toBe(before.owner.sessions.weekly[2].count + 1); // days 35 to 41
+    expect(d.owner.clinics.total).toBe(before.owner.clinics.total + 1);
+    const flag = (x: typeof d) => x.owner.followUp.find((c: { id: string }) => c.id === tenantId)?.reason;
+    expect(flag(d)).toBe('no_therapist');
+    await api(t, owner).post(`/platform/tenants/${tenantId}/status`, { status: 'suspended' });
+    expect(flag(await get())).toBe('suspended');
+    expect(res.body).not.toMatch(PRIVATE);
+    expect(res.body).not.toMatch(CLINICAL_KEYS);
+  });
+
+  it('support: own requests and clinics with technical trouble, never the owner view', async () => {
+    const tenantB = await tenantOf('clinic-b');
+    const support = await platformUser('platform_support');
+    const other = await platformUser('platform_support');
+    await api(t, other).post('/platform/support', { tenantId: tenantB, ticketRef: 'TCK-OTHER', reason: 'درخواست همکار دیگر', scope: 'settings', durationMinutes: 30 });
+    await api(t, support).post('/platform/support', { tenantId: tenantB, ticketRef: 'TCK-MINE', reason: 'بررسی تنظیمات', scope: 'settings', durationMinutes: 30 });
+    await t.admin.query(`insert into notifications (tenant_id, user_id, kind, channel, status) select $1, id, 'appointment_reminder', 'sms', 'failed' from users where phone_e164 = $2`, [tenantB, MANAGER_B]);
+
+    const res = await api(t, support).get('/platform/dashboard');
+    expect(res.statusCode).toBe(200);
+    const d = res.json().data;
+    expect(Object.keys(d).sort()).toEqual(['health', 'role', 'support']);
+    expect(d.support.mine).toEqual({ active: 0, pending: 1, last30d: 1 });
+    expect(d.support.open.map((x: { ticketRef: string }) => x.ticketRef)).toEqual(['TCK-MINE']);
+    expect(d.support.trouble.find((x: { id: string }) => x.id === tenantB).smsFailed24h).toBeGreaterThan(0);
+    expect(res.body).not.toMatch(PRIVATE);
+    expect(res.body).not.toMatch(CLINICAL_KEYS);
+
+    // The database itself refuses the owner function to support staff.
+    const { rows: [u] } = await t.admin.query(`select id from users where phone_e164 = $1`, [support.phone]);
+    const c = await t.pool.connect();
+    try {
+      await c.query('begin');
+      await c.query(`select set_config('app.user_id', $1, true)`, [u.id]);
+      expect((await c.query(`select app.is_platform('platform_support') as ok`)).rows[0].ok).toBe(true);
+      await expect(c.query(`select app.platform_owner_dashboard()`)).rejects.toMatchObject({ code: '42501' });
+    } finally { await c.query('rollback'); c.release(); }
+  });
+
+  it('is closed to clinic managers and to anyone signed out', async () => {
+    const mgr = await loginAs(t, MANAGER_A, 'clinic_manager');
+    expect((await api(t, mgr).get('/platform/dashboard')).statusCode).toBe(403);
+    expect((await api(t, null).get('/platform/dashboard')).statusCode).toBe(401);
+  });
+});
