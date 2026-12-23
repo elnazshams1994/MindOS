@@ -5,6 +5,7 @@ import { useSession } from '../lib/session';
 import { Icon } from '../components/Icon';
 import { StaffFrame, type NavItem } from '../components/StaffFrame';
 import { scopeLabel } from './Manager';
+import { MfaGate, PlatformStaff } from './PlatformStaff';
 
 /** Platform owner / support. No clinic membership and no clinical access: tenants, technical status, support grants. */
 interface Tenant { id: string; slug: string; name: string; status: string; createdAt: string; managers: number; therapists: number; reception: number; patients: number; lastActivity: string | null }
@@ -23,17 +24,20 @@ const PLATFORM_TABS: NavItem[] = [
   { key: 'health', label: 'وضعیت فنی', icon: 'activity' }, { key: 'support', label: 'دسترسی پشتیبانی', icon: 'key' },
 ];
 
-export function PlatformShell() {
+export const PlatformShell = () => <MfaGate><PlatformPanel /></MfaGate>;
+
+function PlatformPanel() {
   const { me, logout } = useSession();
   const owner = me?.platformRole === 'platform_owner';
   const [tab, setTab] = useState('tenants');
   return (
-    <StaffFrame context={`پنل پلتفرم · ${owner ? 'مالک پلتفرم' : 'پشتیبانی'}`} items={PLATFORM_TABS} current={tab} onSelect={setTab} onLogout={logout}
+    <StaffFrame context={`پنل پلتفرم · ${owner ? 'مالک پلتفرم' : 'پشتیبانی'}`} items={owner ? [...PLATFORM_TABS, { key: 'staff', label: 'کارکنان پلتفرم', icon: 'users' }] : PLATFORM_TABS} current={tab} onSelect={setTab} onLogout={logout}
       notice={<p className="note small with-icon"><Icon name="lock" size={16} />این پنل به هیچ داده‌ی بالینی (پرونده، پیام، متن جلسه، صدا) دسترسی ندارد.</p>}>
         <div className="grid">
           {tab === 'tenants' && <Tenants owner={owner} />}
           {tab === 'health' && <PlatformHealth />}
           {tab === 'support' && <Support />}
+          {tab === 'staff' && <PlatformStaff />}
           {tab === 'alerts' && <Alerts owner={owner} />}
         </div>
     </StaffFrame>

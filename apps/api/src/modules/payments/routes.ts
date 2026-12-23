@@ -2,16 +2,21 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { requirePermission, tenantCtx } from '../../lib/authz.ts';
 import { withTx } from '../../lib/db.ts';
-import { Errors } from '../../lib/errors.ts';
+import { AppError, Errors } from '../../lib/errors.ts';
 import { ok, parse } from '../../lib/http.ts';
 import { idempotent } from '../../lib/idempotency.ts';
 import { audit, securityEvent } from '../audit/audit.ts';
-import { lockAppointment, maybeConfirm } from '../scheduling/core.ts';
+import { lockAppointment } from '../scheduling/core.ts';
 import { MockGateway } from './gateway.ts';
+import { loadMerchantId, settlePayment } from './settle.ts';
 
 const IdParams = z.object({ id: z.string().uuid() });
 const AuthorityParams = z.object({ authority: z.string().regex(/^[A-Za-z0-9_-]{6,80}$/) });
-const CallbackQuery = z.object({ authority: z.string().regex(/^[A-Za-z0-9_-]{6,80}$/) }).passthrough();
+// Zarinpal returns `Authority` and `Status`; the mock uses `authority`.
+const CallbackQuery = z.object({ authority: z.string().optional(), Authority: z.string().optional(), Status: z.string().optional() })
+  .transform((q) => ({ authority: q.authority ?? q.Authority, cancelled: q.Status === 'NOK' }))
+  .pipe(z.object({ authority: z.string().regex(/^[A-Za-z0-9_-]{6,80}$/), cancelled: z.boolean() }));
+const RefundBody = z.object({ decision: z.enum(['refunded', 'kept']), reference: z.string().trim().max(80).optional() });
 const MockComplete = z.object({ result: z.enum(['ok', 'cancel']) });
 
 export async function paymentRoutes(app: FastifyInstance) {
@@ -23,19 +28,24 @@ export async function paymentRoutes(app: FastifyInstance) {
     const ctx = tenantCtx(req);
     const { id } = parse(IdParams, req.params);
     return idempotent(req, reply, 'POST /appointments/payments', async () => {
-      const amount = await withTx(deps.pool, ctx, async (c) => {
+      const { amount, merchantId } = await withTx(deps.pool, ctx, async (c) => {
         const a = await lockAppointment(c, id);
         if (!a || a.patient_membership_id !== ctx.membershipId) throw Errors.notFound();
         if (a.status !== 'pending_confirmation' || a.payment_status !== 'pending') throw Errors.conflict('No payment is due');
         const cfg = await c.query<{ provider: string; is_enabled: boolean }>(`select provider, is_enabled from payment_configurations where tenant_id = $1`, [ctx.tenantId]);
         if (!cfg.rows[0]?.is_enabled || cfg.rows[0].provider !== gateway.name) throw Errors.conflict('Online payment is not available');
-        return Number(a.fee_rials);
+        const merchantId = gateway.needsMerchant ? await loadMerchantId(deps, c, ctx.tenantId) : null;
+        if (gateway.needsMerchant && !merchantId) throw Errors.conflict('Online payment is not available');
+        return { amount: Number(a.fee_rials), merchantId };
       });
       // Gateway call happens outside the DB transaction.
       const g = await gateway.create({
-        amountRials: amount,
+        amountRials: amount, merchantId,
         callbackUrl: `${deps.config.API_ORIGIN}/api/v1/payments/callback`,
-        description: 'MindOS appointment',
+        description: 'MindOS appointment', // neutral: never the clinic type, therapist or patient
+      }).catch((e: Error) => {
+        req.log.warn({ err: { type: e.name, code: (e as { code?: string }).code } }, 'payment gateway request failed');
+        throw new AppError(502, 'GATEWAY_UNAVAILABLE', 'The payment gateway is not available');
       });
       await withTx(deps.pool, ctx, async (c) => {
         await c.query(
@@ -61,34 +71,48 @@ export async function paymentRoutes(app: FastifyInstance) {
       await securityEvent(deps.pool, { severity: 'medium', eventType: 'payment_callback_unknown_authority', ip: req.ip, correlationId: req.id });
       return reply.redirect(`${web}?payment=failed`);
     }
-    const outcome = await withTx(deps.pool, { tenantId: p.tenant_id }, async (c) => {
-      const pr = await c.query<{ status: string; amount_rials: string; appointment_id: string }>(
-        `select status, amount_rials, appointment_id from payments where id = $1 for update`, [p.id]);
-      const pay = pr.rows[0]!;
-      if (pay.status === 'paid') return 'ok';
-      if (pay.status !== 'initiated') return 'failed';
-      const v = await gateway.verify({ authority: q.authority, amountRials: Number(pay.amount_rials) });
-      const a = await lockAppointment(c, pay.appointment_id);
-      if (!v.ok) {
-        await c.query(`update payments set status = 'failed', verified_at = now() where id = $1`, [p.id]);
-        await audit(c, { tenantId: p.tenant_id, action: 'payment.verify', resourceType: 'appointment', resourceId: pay.appointment_id,
-          result: 'failed', correlationId: req.id, ip: req.ip });
-        return 'failed';
-      }
-      await c.query(`update payments set status = 'paid', provider_ref = $2, verified_at = now() where id = $1`, [p.id, v.providerRef ?? null]);
-      if (a && a.payment_status === 'pending' && a.status === 'pending_confirmation') {
-        await c.query(`update appointments set payment_status = 'paid', payment_due_at = null where id = $1`, [a.id]);
-        a.payment_status = 'paid';
-        await maybeConfirm(c, a, { userId: null, role: 'system' });
-      } else {
-        // Paid after the hold expired or the appointment changed: keep the record for a refund by the clinic.
-        await securityEvent(c, { severity: 'low', eventType: 'payment_for_inactive_appointment', tenantId: p.tenant_id, correlationId: req.id });
-      }
-      await audit(c, { tenantId: p.tenant_id, action: 'payment.verify', resourceType: 'appointment', resourceId: pay.appointment_id,
-        result: 'success', correlationId: req.id, ip: req.ip });
-      return 'ok';
-    });
+    // "NOK" (cancelled by the payer) is not verified and changes nothing; the settlement job still checks it later.
+    const outcome = q.cancelled ? 'failed' : await settlePayment(deps, { id: p.id, tenantId: p.tenant_id }, { correlationId: req.id, ip: req.ip });
     return reply.redirect(`${web}?payment=${outcome}`);
+  });
+
+  // ---- Refund records (clinic manager) ------------------------------------------------------------
+  // Money the clinic holds for an appointment that will not take place, or paid twice. MindOS moves no money:
+  // the clinic refunds through its gateway panel or at the desk, then records the decision here.
+  app.get('/clinic/refunds', { preHandler: requirePermission('clinic.payments.configure') }, async (req) => {
+    const ctx = tenantCtx(req);
+    const r = await withTx(deps.pool, ctx, (c) => c.query(
+      `select p.id, p.amount_rials::float8 as "amountRials", p.provider_ref as "providerRef", p.verified_at as "paidAt", p.duplicate,
+              lower(a.period) as "appointmentStart", a.cancel_reason as "cancelReason", a.late_cancellation as "lateCancellation",
+              pp.first_name as "firstName", pp.last_name as "lastName",
+              p.refund_decision as decision, p.refund_ref as "refundRef", p.refund_decided_at as "decidedAt"
+         from payments p join appointments a on a.id = p.appointment_id
+         left join patient_profiles pp on pp.membership_id = a.patient_membership_id
+        where p.tenant_id = $1 and (p.refund_decision is not null or (p.status = 'paid' and (a.status = 'cancelled' or p.duplicate)))
+        order by (p.refund_decision is not null), coalesce(p.refund_decided_at, p.verified_at) desc limit 100`, [ctx.tenantId]));
+    return ok(r.rows);
+  });
+
+  app.post('/clinic/refunds/:id', { preHandler: requirePermission('clinic.payments.configure') }, async (req) => {
+    const ctx = tenantCtx(req);
+    const { id } = parse(IdParams, req.params);
+    const b = parse(RefundBody, req.body);
+    await withTx(deps.pool, ctx, async (c) => {
+      const found = await c.query<{ appointment_id: string }>(`select appointment_id from payments where id = $1 and tenant_id = $2`, [id, ctx.tenantId]);
+      if (!found.rows[0]) throw Errors.notFound();
+      const a = await lockAppointment(c, found.rows[0].appointment_id);
+      const p = (await c.query<{ status: string; duplicate: boolean; decided: boolean; appointment_id: string }>(
+        `select status, duplicate, refund_decision is not null as decided, appointment_id from payments where id = $1 for update`, [id])).rows[0]!;
+      if (p.status !== 'paid' || p.decided || p.appointment_id !== a?.id || !(p.duplicate || a.status === 'cancelled')) throw Errors.conflict();
+      await c.query(
+        `update payments set refund_decision = $2, refund_ref = $3, refund_decided_at = now(), refund_decided_by = $4,
+                status = case when $2 = 'refunded' then 'refunded' else status end where id = $1`,
+        [id, b.decision, b.reference ?? null, ctx.userId]);
+      if (b.decision === 'refunded' && !p.duplicate) await c.query(`update appointments set payment_status = 'refunded' where id = $1`, [a.id]);
+      await audit(c, { tenantId: ctx.tenantId, actorUserId: ctx.userId, actorRole: ctx.role, action: 'payment.refund_decision',
+        resourceType: 'payment', resourceId: id, result: 'success', correlationId: req.id, ip: req.ip, metadata: { decision: b.decision } });
+    });
+    return ok({ id, decision: b.decision });
   });
 
   // ---- Mock gateway pages (development/test only) -----------------------------------------------

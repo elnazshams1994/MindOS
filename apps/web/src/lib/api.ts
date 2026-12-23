@@ -118,6 +118,9 @@ function messageFor(code: string | undefined, status: number): string {
     case 'NO_ACTIVE_GRANT': return 'مجوز دسترسی پشتیبانی تأییدشده و معتبری برای این بخش وجود ندارد.';
     case 'FEATURE_DISABLED': return 'این قابلیت برای کلینیک فعال نیست.';
     case 'ENGINE_UNAVAILABLE': return 'سرور پردازش داخلی در دسترس نیست. کار شما بدون آن ادامه پیدا می‌کند.';
+    case 'GATEWAY_UNAVAILABLE': return 'درگاه پرداخت الان پاسخ نمی‌دهد. مبلغی کسر نشده است؛ چند دقیقه بعد دوباره امتحان کنید.';
+    case 'INVALID_MFA': return 'کد درست نیست یا قبلاً استفاده شده است. کد بعدی را وارد کنید.';
+    case 'MFA_REQUIRED': return 'ورود دومرحله‌ای منقضی شده است. صفحه را دوباره باز کنید و کد را وارد کنید.';
     case 'GONE': return 'این لینک دیگر معتبر نیست.';
     case 'CONFLICT': return 'این عملیات قبلاً انجام شده است.';
     case 'NOT_FOUND': return 'موردی پیدا نشد.';

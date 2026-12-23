@@ -1,6 +1,9 @@
 import { ClinicInfoEditor } from './PreSessionForms';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { PushSettings } from '../components/PushSettings';
+import { NotificationsBell } from '../components/Notifications';
+import { TimeOff } from '../components/TimeOff';
+import { Refunds } from './Refunds';
 import { StaffFrame, type NavItem } from '../components/StaffFrame';
 import { request, roleLabel, toPersianDigits, type Role } from '../lib/api';
 import { useSession } from '../lib/session';
@@ -30,7 +33,7 @@ const TABS: Record<Role, NavItem[]> = {
     { key: 'overview', label: 'داشبورد', icon: 'dashboard' }, { key: 'reports', label: 'گزارش‌ها', icon: 'chart' },
     { key: 'schedule', label: 'برنامه کلینیک', icon: 'calendar' }, { key: 'book', label: 'ثبت نوبت', icon: 'calendarPlus' },
     { key: 'therapists', label: 'درمانگران', icon: 'users' }, { key: 'staff', label: 'کارکنان', icon: 'briefcase' },
-    { key: 'privacy', label: 'حریم خصوصی', icon: 'shield' }, { key: 'settings', label: 'تنظیمات', icon: 'sliders' },
+    { key: 'refunds', label: 'بازپرداخت‌ها', icon: 'card' }, { key: 'privacy', label: 'حریم خصوصی', icon: 'shield' }, { key: 'settings', label: 'تنظیمات', icon: 'sliders' },
   ],
   patient: [],
 };
@@ -52,18 +55,19 @@ export function StaffShell() {
     );
   }
   return (
-    <StaffFrame context={`${clinic ?? ''} · ${role ? roleLabel[role] : ''}`} items={tabs} current={tab} onLogout={logout}
+    <StaffFrame context={`${clinic ?? ''} · ${role ? roleLabel[role] : ''}`} items={tabs} current={tab} onLogout={logout} tools={<NotificationsBell />}
       onSelect={(k) => { setTab(k); setCaseId(null); }}>
         <div className="grid">
           {tab === 'dashboard' && <TherapistDashboard openCase={openCase} joinVoice={setVoiceId} />}
           {tab === 'cases' && (caseId ? <CaseView caseId={caseId} back={() => setCaseId(null)} /> : <CaseList openCase={openCase} />)}
           {tab === 'schedule' && <ScheduleView desk={role !== 'therapist'} joinVoice={role === 'therapist' ? setVoiceId : undefined} />}
           {tab === 'requests' && <CareRequests />}
-          {tab === 'hours' && <AvailabilityEditor path="/therapist/availability" />}
+          {tab === 'hours' && <><AvailabilityEditor path="/therapist/availability" /><TimeOff /></>}
           {tab === 'profile' && <><TherapistProfileForm /><PushSettings /></>}
           {tab === 'book' && <DeskBooking />}
           {tab === 'therapists' && <TherapistsAdmin />}
-          {tab === 'settings' && <><ClinicSettingsForm /><ClinicInfoEditor /></>}
+          {tab === 'settings' && <><ClinicSettingsForm /><ClinicInfoEditor /><PushSettings /></>}
+          {tab === 'refunds' && <Refunds />}
           {tab === 'overview' && <ManagerDashboard go={setTab} />}
           {tab === 'reports' && <Reports />}
           {tab === 'privacy' && <PrivacyAdmin />}

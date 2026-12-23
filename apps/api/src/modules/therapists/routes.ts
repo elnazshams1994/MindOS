@@ -7,6 +7,7 @@ import { Errors } from '../../lib/errors.ts';
 import { ok, parse } from '../../lib/http.ts';
 import { localYmd } from '../../lib/time.ts';
 import { audit } from '../audit/audit.ts';
+import { loadMerchantId, saveMerchantId } from '../payments/settle.ts';
 import { computeSlots, loadSettings, loadTherapist } from '../scheduling/core.ts';
 
 export const SUPPORT_AREAS = ['anxiety', 'depression', 'relationship', 'family', 'child_adolescent',
@@ -48,7 +49,8 @@ const SettingsBody = z.object({
   paymentMode: z.enum(['none', 'before_confirmation']),
   paymentHoldMinutes: z.number().int().min(5).max(240),
 });
-const PaymentConfigBody = z.object({ provider: z.enum(['mock']), isEnabled: z.boolean() });
+// merchantId: the clinic's own gateway code. Write-only; omitted = keep the stored one.
+const PaymentConfigBody = z.object({ provider: z.enum(['mock', 'zarinpal']).optional(), isEnabled: z.boolean(), merchantId: z.string().trim().uuid().optional() });
 
 const PROFILE_COLUMNS = `p.membership_id as "membershipId", p.display_name as "displayName", p.title, p.bio,
   p.support_areas as "supportAreas", p.session_modes as "sessionModes", p.session_minutes as "sessionMinutes",
@@ -235,7 +237,8 @@ export async function therapistRoutes(app: FastifyInstance) {
         timezone: s.timezone, cancellationWindowHours: s.cancellation_window_hours,
         minBookingLeadMinutes: s.min_booking_lead_minutes, bookingHorizonDays: s.booking_horizon_days,
         bufferMinutes: s.buffer_minutes, paymentMode: s.payment_mode, paymentHoldMinutes: s.payment_hold_minutes,
-        paymentsEnabled: s.payments_enabled,
+        paymentsEnabled: s.payments_enabled, paymentProvider: deps.gateway.name, paymentNeedsMerchant: deps.gateway.needsMerchant,
+        paymentMerchantSet: s.payment_merchant_set,
       });
     });
   });
@@ -260,17 +263,22 @@ export async function therapistRoutes(app: FastifyInstance) {
   app.put('/clinic/payment-config', { preHandler: requirePermission('clinic.payments.configure') }, async (req) => {
     const ctx = tenantCtx(req);
     const b = parse(PaymentConfigBody, req.body);
-    if (b.provider === 'mock' && deps.config.isProd) throw Errors.unprocessable('The mock gateway cannot be used in production');
+    const provider = deps.gateway.name;
+    if (b.provider && b.provider !== provider) throw Errors.unprocessable('This gateway is not available on this server');
     await withTx(deps.pool, ctx, async (c) => {
       await c.query(
         `insert into payment_configurations (tenant_id, provider, is_enabled, updated_by) values ($1, $2, $3, $4)
          on conflict (tenant_id) do update set provider = excluded.provider, is_enabled = excluded.is_enabled, updated_by = excluded.updated_by`,
-        [ctx.tenantId, b.provider, b.isEnabled, ctx.userId],
+        [ctx.tenantId, provider, b.isEnabled, ctx.userId],
       );
+      if (b.merchantId) await saveMerchantId(deps, c, ctx.tenantId, b.merchantId);
+      if (b.isEnabled && deps.gateway.needsMerchant && !(await loadMerchantId(deps, c, ctx.tenantId))) {
+        throw Errors.unprocessable('The merchant id of the gateway is required');
+      }
       await audit(c, { tenantId: ctx.tenantId, actorUserId: ctx.userId, actorRole: ctx.role, action: 'clinic.payment_config.update',
         resourceType: 'payment_configuration', result: 'success', correlationId: req.id, ip: req.ip,
-        metadata: { provider: b.provider, enabled: b.isEnabled } });
+        metadata: { provider, enabled: b.isEnabled, merchantChanged: !!b.merchantId } });
     });
-    return ok(b);
+    return ok({ provider, isEnabled: b.isEnabled });
   });
 }

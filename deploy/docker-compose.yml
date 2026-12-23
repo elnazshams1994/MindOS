@@ -1,0 +1,142 @@
+# Single-server deployment. Steps: docs/runbooks/deployment.md
+#   docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
+# Only the web container publishes ports. The database, Vault, MinIO and ClamAV have no route to or from outside.
+name: mindos
+
+x-app-env: &app-env
+  NODE_ENV: ${NODE_ENV:?}
+  DATABASE_URL: postgres://mindos_app:${MINDOS_APP_PASSWORD:?}@postgres.internal:5432/mindos
+  JWT_SECRET: ${JWT_SECRET:?}
+  OTP_PEPPER: ${OTP_PEPPER:?}
+  WEB_ORIGIN: ${WEB_ORIGIN:?}
+  API_ORIGIN: ${API_ORIGIN:?}
+  HOST: 0.0.0.0
+  TRUST_PROXY: 172.30.10.10
+  RUN_JOBS: "off"
+  KEY_PROVIDER: vault
+  VAULT_ADDR: http://vault.internal:8200
+  VAULT_TOKEN: ${VAULT_TOKEN:-} # empty until Vault is set up; the API refuses to start without it
+  VAULT_TRANSIT_KEY: mindos-kek
+  OBJECT_STORE: s3
+  S3_ENDPOINT: http://minio.internal:9000
+  S3_BUCKET: ${S3_BUCKET:?}
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY:?}
+  S3_SECRET_KEY: ${S3_SECRET_KEY:?}
+  MALWARE_SCANNER: clamd
+  CLAMD_HOST: clamav.internal
+  TURN_URLS: ${TURN_URLS:?}
+  TURN_SECRET: ${TURN_SECRET:?}
+  PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:?}
+  ZARINPAL_SANDBOX: ${ZARINPAL_SANDBOX:-off}
+  SMS_PROVIDER: ${SMS_PROVIDER:-} # no adapter yet: the API refuses to start
+  VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+  VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+  VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+
+x-app: &app
+  image: mindos-api:${MINDOS_VERSION:-local}
+  build: { context: .., dockerfile: deploy/api.Dockerfile, target: api }
+  restart: unless-stopped
+  init: true
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  environment: *app-env
+  env_file: [{ path: .env.ai, required: false }] # AI_ENGINE, STT_URL, LLM_URL, LLM_MODEL; without it AI is off
+
+services:
+  web:
+    image: mindos-web:${MINDOS_VERSION:-local}
+    build: { context: .., dockerfile: deploy/web.Dockerfile }
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment: { SERVER_NAME: "${SERVER_NAME:?}", API_UPSTREAM: "api:4000" }
+    volumes: ["${TLS_DIR:?}:/etc/nginx/tls:ro"]
+    depends_on: { api: { condition: service_healthy } }
+    networks: { edge: { ipv4_address: 172.30.10.10 } }
+
+  api:
+    <<: *app
+    depends_on: &app-needs
+      migrate: { condition: service_completed_successfully }
+      clamav: { condition: service_started }
+      minio: { condition: service_started }
+      vault: { condition: service_started }
+    networks: [edge, data]
+
+  worker:
+    <<: *app
+    command: ["node", "--import", "tsx", "src/worker.ts"]
+    healthcheck: { disable: true } # watched through the jobs list in platform health
+    depends_on: *app-needs
+    networks: [edge, data] # edge: payment gateway, push and SMS services
+
+  # Runs before every start; applies only new migrations. The owner connection exists only here and in "ops".
+  migrate:
+    <<: *app
+    restart: "no"
+    command: ["node", "--import", "tsx", "scripts/migrate.ts"]
+    healthcheck: { disable: true }
+    environment: { DATABASE_ADMIN_URL: "postgres://mindos_admin:${MINDOS_ADMIN_PASSWORD:?}@postgres.internal:5432/mindos" }
+    depends_on: { postgres: { condition: service_healthy } }
+    networks: [data]
+
+  # docker compose ... run --rm ops scripts/platform-staff.ts add-owner 09...
+  ops:
+    <<: *app
+    image: mindos-ops:${MINDOS_VERSION:-local}
+    build: { context: .., dockerfile: deploy/api.Dockerfile, target: ops }
+    profiles: [ops]
+    restart: "no"
+    entrypoint: ["node", "--import", "tsx"]
+    healthcheck: { disable: true }
+    environment:
+      <<: *app-env
+      DATABASE_ADMIN_URL: postgres://mindos_admin:${MINDOS_ADMIN_PASSWORD:?}@postgres.internal:5432/mindos
+      BACKUP_KEY: ${BACKUP_KEY:-}
+    volumes: ["${BACKUP_DIR:-./backups}:/backups"]
+    networks: [data]
+
+  postgres:
+    image: postgres:17-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+      MINDOS_ADMIN_PASSWORD: ${MINDOS_ADMIN_PASSWORD:?}
+      MINDOS_APP_PASSWORD: ${MINDOS_APP_PASSWORD:?}
+    volumes: [pgdata:/var/lib/postgresql/data, ./postgres/init.sh:/docker-entrypoint-initdb.d/10-mindos.sh:ro]
+    healthcheck: { test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "mindos"], interval: 5s, timeout: 3s, retries: 20 }
+    networks: { data: { aliases: [postgres.internal] } }
+
+  vault:
+    image: hashicorp/vault:${VAULT_VERSION:-1.20}
+    restart: unless-stopped
+    command: ["server"]
+    cap_add: [IPC_LOCK]
+    volumes: [vault:/vault/file, ./vault/config.hcl:/vault/config/config.hcl:ro, ./vault/mindos-policy.hcl:/vault/mindos-policy.hcl:ro]
+    networks: { data: { aliases: [vault.internal] } }
+
+  # Any S3-compatible store works. Set MINIO_IMAGE to the build you have vetted and mirrored.
+  minio:
+    image: ${MINIO_IMAGE:?set to a vetted MinIO image}
+    restart: unless-stopped
+    command: ["server", "/data"]
+    environment: { MINIO_ROOT_USER: "${S3_ACCESS_KEY:?}", MINIO_ROOT_PASSWORD: "${S3_SECRET_KEY:?}" }
+    volumes: [minio:/data]
+    networks: { data: { aliases: [minio.internal] } }
+
+  clamav:
+    image: clamav/clamav:stable
+    restart: unless-stopped
+    volumes: [clamav:/var/lib/clamav]
+    networks: { updates: {}, data: { aliases: [clamav.internal] } } # updates: freshclam downloads signatures
+
+networks:
+  edge: { ipam: { config: [{ subnet: 172.30.10.0/24 }] } }
+  updates: {}
+  data: { internal: true }
+
+volumes: { pgdata: {}, vault: {}, minio: {}, clamav: {} }

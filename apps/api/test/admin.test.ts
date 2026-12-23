@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runRetentionTick } from '../src/modules/retention/engine.ts';
 import type { MemoryObjectStore } from '../src/modules/voice/store.ts';
 import {
-  activeCare, api, idem, login, loginAs, makeApp, MANAGER_A, MANAGER_B, newPatient, newPhone, newStaff, setupTherapist,
+  activeCare, api, idem, login, loginAs, makeApp, MANAGER_A, MANAGER_B, newPatient, newPlatformUser, newPhone, newStaff, setupTherapist,
   type Session, type TestCtx,
 } from './helpers.ts';
 
@@ -14,12 +14,7 @@ afterAll(async () => { await t.close(); });
 const tenantOf = async (slug: string) => (await t.admin.query(`select id from tenants where slug = $1`, [slug])).rows[0].id as string;
 const CLINICAL_KEYS = /"(body|text|content|transcript|note|notes|themes|plan|categories|title)"/;
 
-async function platformUser(role: 'platform_owner' | 'platform_support'): Promise<Session> {
-  const phone = newPhone();
-  await t.admin.query(`insert into users (phone_e164) values ($1)`, [phone]);
-  await t.admin.query(`insert into platform_staff (user_id, role) select id, $2 from users where phone_e164 = $1`, [phone, role]);
-  return login(t, phone);
-}
+const platformUser = (role: 'platform_owner' | 'platform_support'): Promise<Session> => newPlatformUser(t, role);
 
 describe('clinic manager dashboard and reports', () => {
   it('eight aggregated widgets, for the clinic manager only, without clinical content', async () => {

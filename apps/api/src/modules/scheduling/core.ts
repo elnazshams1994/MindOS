@@ -18,13 +18,14 @@ export interface ClinicSettings {
   payment_mode: 'none' | 'before_confirmation';
   payment_hold_minutes: number;
   payments_enabled: boolean;
+  payment_merchant_set: boolean;
 }
 
 export async function loadSettings(c: pg.PoolClient, tenantId: string): Promise<ClinicSettings> {
   const r = await c.query<ClinicSettings>(
     `select t.timezone, s.cancellation_window_hours, s.min_booking_lead_minutes, s.booking_horizon_days,
             s.buffer_minutes, s.payment_mode, s.payment_hold_minutes,
-            coalesce(pc.is_enabled, false) as payments_enabled
+            coalesce(pc.is_enabled, false) as payments_enabled, pc.merchant_enc is not null as payment_merchant_set
        from tenants t join clinic_settings s on s.tenant_id = t.id
        left join payment_configurations pc on pc.tenant_id = t.id
       where t.id = $1`,

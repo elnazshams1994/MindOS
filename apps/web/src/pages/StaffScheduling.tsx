@@ -1,6 +1,7 @@
 import { PatientFormsViewer } from './PreSessionForms';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { canEnterVoice } from './PatientCare';
+import { WeekGrid } from '../components/WeekGrid';
 import { SlotPicker } from '../components/SlotPicker';
 import { request } from '../lib/api';
 import {
@@ -14,6 +15,10 @@ const DAY = 86_400_000;
 export function ScheduleView({ desk, joinVoice }: { desk: boolean; joinVoice?: (appointmentId: string) => void }) {
   const [weekStart, setWeekStart] = useState(() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); });
   const [items, setItems] = useState<Appointment[]>([]);
+  const [view, setView] = useState<'list' | 'grid'>('list');
+  const [therapist, setTherapist] = useState('');
+  const [selected, setSelected] = useState<string | null>(null);
+  const [moving, setMoving] = useState<Appointment | null>(null);
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
@@ -28,51 +33,97 @@ export function ScheduleView({ desk, joinVoice }: { desk: boolean; joinVoice?: (
     catch (e) { setError((e as Error).message); }
   }
 
+  // Desk only: the old appointment is cancelled as "rescheduled" and a settled payment moves along.
+  async function move(slot: Slot) {
+    if (!moving) return;
+    setError('');
+    try { await request('POST', `/appointments/${moving.id}/reschedule`, { start: slot.start, mode: slot.mode }, { idempotent: true }); setMoving(null); setSelected(null); await load(); }
+    catch (e) { setError((e as Error).message); }
+  }
+
+  const therapists = [...new Map(items.map((a) => [a.therapistMembershipId, a.therapistName ?? 'درمانگر'])).entries()];
+  const shown = therapist ? items.filter((a) => a.therapistMembershipId === therapist) : items;
   const byDay = new Map<string, Appointment[]>();
-  for (const a of items) byDay.set(dayKey(a.start), [...(byDay.get(dayKey(a.start)) ?? []), a]);
+  for (const a of shown) byDay.set(dayKey(a.start), [...(byDay.get(dayKey(a.start)) ?? []), a]);
   const now = Date.now();
+  const nameOf = (a: Appointment) => [a.patientFirstName, a.patientLastName].filter(Boolean).join(' ') || 'مراجع';
+  const status = (a: Appointment) => <><span className="badge">{apptStatusLabel[a.status]}</span> {paymentLabel[a.paymentStatus] && <span className="small muted">{paymentLabel[a.paymentStatus]}</span>}</>;
+  const actions = (a: Appointment) => {
+    const started = new Date(a.start).getTime() <= now;
+    return <>
+      {joinVoice && canEnterVoice(a) && <button className="primary" onClick={() => joinVoice(a.id)}>ورود به جلسه‌ی آنلاین</button>}
+      {desk && a.status === 'confirmed' && <button className="link" onClick={() => act(a.id, 'check-in')}>پذیرش</button>}
+      {['confirmed', 'checked_in'].includes(a.status) && started && <button className="link" onClick={() => act(a.id, 'start')}>شروع جلسه</button>}
+      {['checked_in', 'in_progress'].includes(a.status) && <button className="link" onClick={() => act(a.id, 'complete')}>برگزار شد</button>}
+      {a.status === 'confirmed' && started && <button className="link" onClick={() => act(a.id, 'no-show')}>عدم حضور</button>}
+      {['pending_confirmation', 'confirmed'].includes(a.status) && !started && <>
+        {desk && <button className="link" onClick={() => { setMoving(a); setError(''); }}>تغییر زمان</button>}
+        <button className="link" onClick={() => confirm('نوبت لغو شود؟') && act(a.id, 'cancel')}>لغو</button>
+      </>}
+    </>;
+  };
+  const picked = shown.find((a) => a.id === selected);
 
   return (
     <section className="card span2">
       <div className="row between">
         <h3>برنامه هفته</h3>
         <div className="row">
+          {desk && therapists.length > 1 && (
+            <select aria-label="درمانگر" value={therapist} onChange={(e) => setTherapist(e.target.value)}>
+              <option value="">همه‌ی درمانگران</option>
+              {therapists.map(([id, n]) => <option key={id} value={id}>{n}</option>)}
+            </select>
+          )}
+          <div className="segmented" role="group" aria-label="نوع نمایش">
+            {([['list', 'فهرست'], ['grid', 'تقویم']] as const).map(([k, l]) => <button key={k} className={view === k ? 'on' : ''} aria-pressed={view === k} onClick={() => setView(k)}>{l}</button>)}
+          </div>
           <button className="link" onClick={() => setWeekStart(weekStart - 7 * DAY)}>هفته قبل</button>
           <button className="link" onClick={() => setWeekStart(weekStart + 7 * DAY)}>هفته بعد</button>
         </div>
       </div>
       {error && <p className="error" role="alert">{error}</p>}
-      {items.length === 0 && <p className="muted">در این هفته نوبتی ثبت نشده است.</p>}
-      {[...byDay.entries()].map(([k, list]) => (
-        <div key={k}>
-          <h4>{fmtDay(list[0]!.start)}</h4>
-          <table>
-            <tbody>
-              {list.map((a) => {
-                const started = new Date(a.start).getTime() <= now;
-                return (
-                  <tr key={a.id} className={a.status === 'cancelled' ? 'muted' : ''}>
-                    <td>{fmtTime(a.start)}</td>
-                    <td>{[a.patientFirstName, a.patientLastName].filter(Boolean).join(' ') || 'مراجع'}</td>
-                    {desk && <td>{a.therapistName}</td>}
-                    <td>{modeLabel[a.mode]}{a.type === 'initial_consultation' ? ' · جلسه اول' : ''}</td>
-                    <td><span className="badge">{apptStatusLabel[a.status]}</span> {paymentLabel[a.paymentStatus] && <span className="small muted">{paymentLabel[a.paymentStatus]}</span>}</td>
-                    <td className="actions">
-                      {joinVoice && canEnterVoice(a) && <button className="primary" onClick={() => joinVoice(a.id)}>ورود به جلسه‌ی آنلاین</button>}
-                      {desk && a.status === 'confirmed' && <button className="link" onClick={() => act(a.id, 'check-in')}>پذیرش</button>}
-                      {['confirmed', 'checked_in'].includes(a.status) && started && <button className="link" onClick={() => act(a.id, 'start')}>شروع جلسه</button>}
-                      {['checked_in', 'in_progress'].includes(a.status) && <button className="link" onClick={() => act(a.id, 'complete')}>برگزار شد</button>}
-                      {a.status === 'confirmed' && started && <button className="link" onClick={() => act(a.id, 'no-show')}>عدم حضور</button>}
-                      {['pending_confirmation', 'confirmed'].includes(a.status) && !started &&
-                        <button className="link" onClick={() => confirm('نوبت لغو شود؟') && act(a.id, 'cancel')}>لغو</button>}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+      {moving && (
+        <div className="card soft">
+          <h4>زمان تازه برای {nameOf(moving)} (اکنون: {fmtDay(moving.start)} ساعت {fmtTime(moving.start)})</h4>
+          <SlotPicker therapistId={moving.therapistMembershipId} modes={moving.mode === 'online' ? ['online', 'in_person'] : ['in_person', 'online']} onPick={move} />
+          <button className="link" onClick={() => setMoving(null)}>انصراف</button>
         </div>
-      ))}
+      )}
+      {view === 'grid' ? (
+        <>
+          <WeekGrid from={weekStart} items={shown} desk={desk} selected={selected} onSelect={(id) => setSelected(id === selected ? null : id)} />
+          {picked && (
+            <div className="week-detail">
+              <p><strong>{nameOf(picked)}</strong> · {fmtDay(picked.start)} ساعت {fmtTime(picked.start)}{desk && <> · {picked.therapistName}</>} · {modeLabel[picked.mode]} {status(picked)}</p>
+              <div className="row">{actions(picked)}</div>
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          {shown.length === 0 && <p className="muted">در این هفته نوبتی ثبت نشده است.</p>}
+          {[...byDay.entries()].map(([k, list]) => (
+            <div key={k}>
+              <h4>{fmtDay(list[0]!.start)}</h4>
+              <table>
+                <tbody>
+                  {list.map((a) => (
+                    <tr key={a.id} className={a.status === 'cancelled' ? 'muted' : ''}>
+                      <td>{fmtTime(a.start)}</td>
+                      <td>{nameOf(a)}</td>
+                      {desk && <td>{a.therapistName}</td>}
+                      <td>{modeLabel[a.mode]}{a.type === 'initial_consultation' ? ' · جلسه اول' : ''}</td>
+                      <td>{status(a)}</td>
+                      <td className="actions">{actions(a)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ))}
+        </>
+      )}
     </section>
   );
 }
@@ -298,10 +349,12 @@ export function TherapistsAdmin() {
 interface Settings {
   cancellationWindowHours: number; minBookingLeadMinutes: number; bookingHorizonDays: number; bufferMinutes: number;
   paymentMode: 'none' | 'before_confirmation'; paymentHoldMinutes: number; paymentsEnabled: boolean;
+  paymentProvider: string; paymentNeedsMerchant: boolean; paymentMerchantSet: boolean;
 }
 
 export function ClinicSettingsForm() {
   const [s, setS] = useState<Settings | null>(null);
+  const [merchant, setMerchant] = useState('');
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
   useEffect(() => { request<Settings>('GET', '/clinic/settings').then(setS).catch((e) => setError(e.message)); }, []);
@@ -310,9 +363,10 @@ export function ClinicSettingsForm() {
   async function save(e: FormEvent) {
     e.preventDefault(); setMsg(''); setError('');
     try {
-      const { paymentsEnabled, ...body } = s!;
+      const { paymentsEnabled, paymentProvider: _p, paymentNeedsMerchant: _n, paymentMerchantSet: _m, ...body } = s!;
       await request('PUT', '/clinic/settings', body);
-      await request('PUT', '/clinic/payment-config', { provider: 'mock', isEnabled: paymentsEnabled });
+      await request('PUT', '/clinic/payment-config', { isEnabled: paymentsEnabled, merchantId: merchant.trim() || undefined });
+      if (merchant.trim()) { setS({ ...s!, paymentMerchantSet: true }); setMerchant(''); }
       setMsg('تنظیمات ذخیره شد.');
     } catch (err) { setError((err as Error).message); }
   }
@@ -335,8 +389,16 @@ export function ClinicSettingsForm() {
       </div>
       <label className="consent">
         <input type="checkbox" checked={s.paymentsEnabled} onChange={(e) => setS({ ...s, paymentsEnabled: e.target.checked })} />
-        <span>اتصال به درگاه فعال باشد <span className="small muted">(فعلاً درگاه آزمایشی؛ درگاه واقعی کلینیک هنوز تعیین نشده)</span></span>
+        <span>اتصال به درگاه فعال باشد <span className="small muted">({s.paymentProvider === 'mock' ? 'درگاه آزمایشی؛ هیچ پولی جابه‌جا نمی‌شود' : 'زرین‌پال؛ مبلغ مستقیم به حساب کلینیک می‌رود'})</span></span>
       </label>
+      {s.paymentNeedsMerchant && (
+        <div>
+          <label htmlFor="merchant">کد پذیرنده‌ی درگاه (Merchant ID)</label>
+          <input id="merchant" dir="ltr" autoComplete="off" value={merchant} onChange={(e) => setMerchant(e.target.value)} maxLength={36} pattern="[0-9a-fA-F-]{36}"
+            required={s.paymentsEnabled && !s.paymentMerchantSet} placeholder={s.paymentMerchantSet ? 'ثبت شده است؛ فقط برای تغییر وارد کنید' : 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'} />
+          <p className="small muted">رمزنگاری‌شده ذخیره می‌شود و دیگر نمایش داده نمی‌شود.</p>
+        </div>
+      )}
       <button className="primary">ذخیره</button>
       {msg && <p className="ok">{msg}</p>}
       {error && <p className="error" role="alert">{error}</p>}

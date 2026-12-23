@@ -7,9 +7,9 @@ export interface NavItem { key: string; label: string; icon: IconName }
  * Shared frame for clinic staff and the platform panel (design-system/MASTER.md §11).
  * Desktop: a quiet sidebar with icon + label items. Mobile: a sticky top bar with a scrolling section row.
  */
-export function StaffFrame({ context, items, current, onSelect, onLogout, children, notice }: {
+export function StaffFrame({ context, items, current, onSelect, onLogout, children, notice, tools }: {
   context: string; items: NavItem[]; current: string; onSelect: (key: string) => void; onLogout: () => void;
-  children: ReactNode; notice?: ReactNode;
+  children: ReactNode; notice?: ReactNode; tools?: ReactNode;
 }) {
   const active = items.find((i) => i.key === current);
   const navRef = useRef<HTMLElement>(null);
@@ -46,7 +46,7 @@ export function StaffFrame({ context, items, current, onSelect, onLogout, childr
         </nav>
       </aside>
       <main className="staff-main">
-        {active && <header className="page-head"><h1>{active.label}</h1></header>}
+        {active && <header className="page-head"><h1>{active.label}</h1>{tools}</header>}
         {notice}
         {children}
       </main>

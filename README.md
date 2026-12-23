@@ -36,17 +36,17 @@ npm test
 ## جلسه‌ی صوتی (فاز ۴)
 - صدا مستقیم بین دو مرورگر (WebRTC) جابه‌جا می‌شود؛ سرور فقط سیگنالینگ را بین **همان دو طرف** و **فقط در بازه‌ی نوبت** (۱۰ دقیقه قبل تا ۱۵ دقیقه بعد) رد و بدل می‌کند.
 - در توسعه سرور TURN لازم نیست. در محیط عملیاتی `TURN_URLS` و `TURN_SECRET` (coturn) اجباری است و همه‌ی ترافیک از TURN عبور می‌کند تا IP دو طرف برای هم آشکار نشود.
-- ضبط به‌صورت پیش‌فرض خاموش است: باید کلینیک اجازه دهد (`clinic_settings.recording_enabled`، فعلاً فقط از پایگاه‌داده)، مراجع رضایت ضبط داده باشد و در همان جلسه هم بپذیرد. فایل‌ها رمزنگاری‌شده در `apps/api/.data/objects` ذخیره می‌شوند.
+- ضبط به‌صورت پیش‌فرض خاموش است: باید کلینیک اجازه دهد (پنل پلتفرم، پس از ثبت تأیید حقوقی و بالینی)، مراجع رضایت ضبط داده باشد و در همان جلسه هم بپذیرد. فایل‌ها رمزنگاری‌شده در `apps/api/.data/objects` ذخیره می‌شوند.
 
 ## تبدیل گفتار به متن و هوش مصنوعی (فاز ۵)
 - همه‌ی پردازش روی سرورهای داخلی انجام می‌شود؛ هیچ داده‌ی بالینی به سرویس خارجی (OpenAI، Anthropic، Google و …) فرستاده نمی‌شود، حتی در صورت خرابی.
 - در توسعه `AI_ENGINE=dev` خروجی ساختگی و برچسب‌دار می‌دهد. در محیط عملیاتی `AI_ENGINE=selfhosted` با `STT_URL` (faster-whisper) و `LLM_URL` (vLLM) روی شبکه‌ی داخلی.
 - مسیر: ضبط کامل → متن ماشینی (رمزنگاری‌شده) → بررسی بحران → اصلاح و تأیید درمانگر → پیش‌نویس هوش مصنوعی → پذیرش یا رد درمانگر. هوش مصنوعی هیچ‌چیز را خودش تأیید نمی‌کند.
-- کلینیک باید `stt_enabled` و `ai_enabled` را داشته باشد (پیش‌فرض خاموش، فعلاً فقط از پایگاه‌داده) و مراجع رضایت‌های «تبدیل گفتار به متن» و «پیش‌نویس هوش مصنوعی» را داده باشد.
+- کلینیک باید `stt_enabled` و `ai_enabled` را داشته باشد (پیش‌فرض خاموش؛ از پنل پلتفرم روشن می‌شود) و مراجع رضایت‌های «تبدیل گفتار به متن» و «پیش‌نویس هوش مصنوعی» را داده باشد.
 
 ## مدیریت، گزارش و پلتفرم (فاز ۶)
 - مدیر کلینیک: داشبورد ۸ بخشی (فقط آمار تجمیعی)، گزارش‌ها با دریافت Excel و PDF (چاپ مرورگر)، بخش «حریم خصوصی» برای دسترسی پشتیبانی، درخواست‌های مراجعان و سیاست نگهداری داده.
-- پنل پلتفرم برای کاربرانی که در جدول `platform_staff` هستند: ساخت کلینیک و مدیر، تعلیق، وضعیت فنی، و درخواست دسترسی پشتیبانی. این پنل هیچ دسترسی بالینی ندارد. افزودن کاربر پلتفرم فعلاً فقط از پایگاه‌داده انجام می‌شود.
+- پنل پلتفرم برای کاربرانی که در جدول `platform_staff` هستند: ساخت کلینیک و مدیر، تعلیق، وضعیت فنی، و درخواست دسترسی پشتیبانی. این پنل هیچ دسترسی بالینی ندارد. ورود به آن رمزساز (TOTP) هم می‌خواهد. اولین مالک روی سرور اضافه می‌شود (در `apps/api`: `npx tsx --env-file=.env scripts/platform-staff.ts add-owner 09…`) و بقیه از داخل پنل.
 - دسترسی پشتیبانی: درخواست با شماره‌ی تیکت ← تأیید مدیر همان کلینیک ← دسترسی فقط‌خواندنی، محدود به یک بخش و زمان‌دار (۱۵ تا ۲۴۰ دقیقه) ← هر مشاهده در گزارش ممیزی کلینیک ← انقضای خودکار یا لغو فوری.
 - نگهداری داده: یک فرایند ساعتی صدا، متن جلسه، پیش‌نویس هوش مصنوعی، پیام و گزارش ممیزی را طبق سیاست هر کلینیک حذف می‌کند. مقادیر پیش‌فرض فقط پیشنهادی‌اند و باید با مشاور حقوقی تأیید شوند.
 - مراجع از صفحه‌ی پروفایل داده‌هایش را دریافت می‌کند یا درخواست حذف حساب می‌دهد؛ تصمیم حذف با مدیر کلینیک است.
@@ -55,7 +55,7 @@ npm test
 > و داده‌ی PostgreSQL در `%USERPROFILE%\.mindos` روی درایو C نگه‌داری می‌شود.
 
 ## Hardening and pilot readiness (Phase 7)
-- Production requires Vault (keys), MinIO (recordings), TURN, and a real SMS provider and payment gateway; the API refuses to start otherwise. See `docs/runbooks/deployment.md`.
+- Production requires Vault (keys), MinIO (recordings), TURN, a real payment gateway and a real SMS provider (**the SMS adapter is not written yet**); the API refuses to start otherwise. See `docs/runbooks/deployment.md`.
 - Recording, speech-to-text and AI are switched on only with recorded legal and clinical approval references (platform panel). The clinic manager can always switch them off.
 - Backups: `scripts/backup.ts` (encrypted) and `scripts/restore-test.ts`. Load test: `scripts/load-test.ts` (synthetic data).
 - Before every release, run:
@@ -80,3 +80,12 @@ npm test
 - Background jobs (reminders, push/SMS, AI/STT, retention) can run in their own process: `npm run worker` in `apps/api`, with `RUN_JOBS=off` on API instances. Safe with several copies; platform health shows each job's last success.
 - Manager reports group by Jalali month by default (Gregorian on request).
 - Recording playback is streamed from the server, without a size limit.
+
+## پرداخت واقعی، بازپرداخت، ورود دومرحله‌ای و استقرار (فاز ۱۱)
+- درگاه زرین‌پال (`PAYMENT_PROVIDER=zarinpal`): هر کلینیک کد پذیرنده‌ی خودش را در تنظیمات وارد می‌کند و پول مستقیم به حساب کلینیک می‌رود. در توسعه همان درگاه آزمایشی (`mock`) فعال است.
+- اگر مراجع پرداخت کند و به سایت برنگردد، سامانه خودش از درگاه می‌پرسد و نوبت را قطعی می‌کند.
+- بازپرداخت: MindOS پولی جابه‌جا نمی‌کند؛ مدیر مبلغ را برمی‌گرداند و نتیجه را در بخش «بازپرداخت‌ها» ثبت می‌کند.
+- پنل پلتفرم ورود دومرحله‌ای و مدیریت همکاران دارد.
+- تقویم هفتگی و تغییر زمان نوبت توسط پذیرش، مرخصی درمانگر، لیست انتظار، نسخه‌های قبلی یادداشت و اعلان‌های داخل برنامه.
+- فایل‌های استقرار در `deploy/` و راهنما در `docs/runbooks/deployment.md`.
+- **باقی‌مانده:** اتصال به سرویس پیامک. تا آن زمان محیط staging و production بالا نمی‌آید.

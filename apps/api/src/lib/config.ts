@@ -41,8 +41,14 @@ const Env = z.object({
   S3_SECRET_KEY: z.string().min(8).optional(),
   /** Internal host names allowed for Vault and the object store (private IPs, localhost, *.internal always are). */
   INTERNAL_HOSTS: z.string().optional(),
-  /** Payment gateway adapter. Only the mock exists until the clinic's gateway is chosen (open decision #8). */
-  PAYMENT_PROVIDER: z.enum(['mock']).default('mock'),
+  /** Payment gateway adapter. Each clinic enters its own merchant id in the manager panel. */
+  PAYMENT_PROVIDER: z.enum(['mock', 'zarinpal']).default('mock'),
+  /** Zarinpal's test environment (no money moves). Not allowed in production. */
+  ZARINPAL_SANDBOX: z.enum(['on', 'off']).default('off'),
+  /** Address the API listens on (0.0.0.0 inside a container). */
+  HOST: z.string().default('127.0.0.1'),
+  /** Reverse proxies allowed to set X-Forwarded-For (comma-separated IPs/CIDRs). Without it rate limits see only the proxy. */
+  TRUST_PROXY: z.string().optional(),
   /** Upload malware scanning: the EICAR-only dev scanner, or ClamAV (clamd over TCP, required in production). */
   MALWARE_SCANNER: z.enum(['dev', 'clamd']).default('dev'),
   CLAMD_HOST: z.string().optional(),
@@ -81,6 +87,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   const c = parsed.data;
   const isProd = c.NODE_ENV === 'production' || c.NODE_ENV === 'staging';
+  if (c.NODE_ENV === 'production' && c.ZARINPAL_SANDBOX === 'on') throw new Error('ZARINPAL_SANDBOX is not allowed in production');
   if (isProd && (c.SMS_PROVIDER === 'dev-outbox' || c.SMS_PROVIDER === 'memory')) {
     throw new Error('A real SMS provider adapter is required outside development/test');
   }

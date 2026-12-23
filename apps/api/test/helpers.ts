@@ -102,6 +102,17 @@ export async function loginAs(t: TestCtx, phone: string, role?: string): Promise
   return s;
 }
 
+/** Platform staff member signed in with the second factor already passed (the MFA flow itself: phase11.test.ts). */
+export async function newPlatformUser(t: TestCtx, role: 'platform_owner' | 'platform_support' = 'platform_owner'): Promise<Session> {
+  const phone = newPhone();
+  await t.admin.query(`insert into users (phone_e164) values ($1)`, [phone]);
+  await t.admin.query(`insert into platform_staff (user_id, role) select id, $2 from users where phone_e164 = $1`, [phone, role]);
+  await t.admin.query(`insert into platform_mfa (user_id, secret_enc, confirmed_at) select id, 'x', now() from users where phone_e164 = $1`, [phone]);
+  const s = await login(t, phone);
+  await t.admin.query(`update auth_sessions set mfa_verified_at = now() where user_id = (select id from users where phone_e164 = $1)`, [phone]);
+  return s;
+}
+
 /** Registers a new patient at a clinic and completes the required consents. */
 export async function newPatient(t: TestCtx, slug = 'clinic-a'): Promise<Session> {
   const s = await login(t, newPhone());

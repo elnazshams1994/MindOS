@@ -3,13 +3,17 @@ import { request } from '../lib/api';
 import { dayKey, fmtDay, fmtTime, modeLabel, type Slot } from '../lib/format';
 
 /** Day chips + time buttons. Only server-computed slots can be picked. */
-export function SlotPicker({ therapistId, modes, onPick, busy }: {
+export function SlotPicker({ therapistId, modes, onPick, busy, waitlist }: {
   therapistId: string; modes: string[]; onPick: (s: Slot) => void; busy?: boolean;
+  /** Patient side: offer the waiting list when nothing is free. */
+  waitlist?: boolean;
 }) {
   const [mode, setMode] = useState(modes[0] ?? 'in_person');
   const [slots, setSlots] = useState<Slot[] | null>(null);
   const [day, setDay] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [joined, setJoined] = useState(false);
+  const join = () => request('POST', '/waitlist', { therapistMembershipId: therapistId }).then(() => setJoined(true)).catch((e) => setError(e.message));
 
   useEffect(() => {
     setSlots(null); setError('');
@@ -36,6 +40,9 @@ export function SlotPicker({ therapistId, modes, onPick, busy }: {
       {error && <p className="error">{error}</p>}
       {slots === null && !error && <p className="muted">در حال یافتن زمان‌های خالی…</p>}
       {slots?.length === 0 && <p className="muted">در دو هفته آینده زمان خالی وجود ندارد.</p>}
+      {waitlist && slots?.length === 0 && (joined
+        ? <p className="ok" role="status">در لیست انتظار هستید. اگر نوبتی خالی شود خبر می‌دهیم.</p>
+        : <button type="button" className="secondary" onClick={join}>اگر نوبتی خالی شد خبرم کنید</button>)}
       <div className="chips scroll">
         {days.map(([k, list]) => (
           <button key={k} className={'chip' + (day === k ? ' on' : '')} onClick={() => setDay(k)}>{fmtDay(list[0]!.start)}</button>
