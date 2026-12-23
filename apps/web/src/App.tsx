@@ -2,10 +2,14 @@ import { useState } from 'react';
 import { ClinicSelect } from './pages/ClinicSelect';
 import { ConsentGate } from './pages/Consent';
 import { InviteAccept } from './pages/Invite';
+import { InstallGuide } from './pages/InstallGuide';
 import { Login } from './pages/Login';
 import { PatientShell } from './pages/Patient';
 import { StaffShell } from './pages/Staff';
 import { PlatformShell } from './pages/Platform';
+import { Welcome } from './pages/Welcome';
+import { isStandalone } from './lib/install';
+import { usePath } from './lib/router';
 import { useSession } from './lib/session';
 
 // The invitation token arrives in the URL fragment (never sent to the server in requests or logs).
@@ -20,9 +24,14 @@ const initialInvite = takeInviteToken();
 export function App() {
   const { me, loading } = useSession();
   const [invite, setInvite] = useState(initialInvite);
+  const path = usePath();
 
+  if (path === '/install') return <InstallGuide />;
   if (loading) return <main className="center-page" aria-busy="true"><p className="muted">در حال بارگذاری…</p></main>;
+  // The installed app and deep links go straight to the sign-in form.
+  if (!me && !invite && path === '/' && !isStandalone()) return <Welcome />;
   if (!me) return <Login note={invite ? 'برای پذیرش دعوت‌نامه، با همان شماره‌ای که دعوت شده‌اید وارد شوید.' : undefined} />;
+  if (location.pathname === '/login') history.replaceState(null, '', '/');
   if (invite) return <InviteAccept token={invite} done={() => setInvite(null)} />;
   // Platform staff hold no clinic membership: they get the platform panel, never a clinic view.
   if (!me.activeMembership && me.platformRole && me.memberships.length === 0) return <PlatformShell />;
