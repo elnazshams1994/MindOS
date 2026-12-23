@@ -30,6 +30,8 @@ describe('production config', () => {
     TURN_URLS: 'turns:turn.internal:5349', TURN_SECRET: 'z'.repeat(20) };
   it('refuses dev SMS, local keys, local storage and the mock payment gateway outside development', () => {
     expect(() => loadConfig({ ...base, SMS_PROVIDER: 'dev-outbox' })).toThrow(/SMS provider/);
+    for (const NODE_ENV of ['staging', 'production']) expect(() => loadConfig({ ...base, NODE_ENV, DEV_FIXED_OTP: '000000' })).toThrow(/DEV_FIXED_OTP/);
+    expect(() => loadConfig({ ...base, NODE_ENV: 'development', DEV_FIXED_OTP: '0' })).toThrow(/DEV_FIXED_OTP/);
     // Even with everything else set, there is no real SMS adapter yet, so production cannot start (pilot blocker).
     expect(() => loadConfig({ ...base, KEY_PROVIDER: 'vault', VAULT_ADDR: 'https://vault.internal', VAULT_TOKEN: 'tok-12345678',
       OBJECT_STORE: 's3', S3_ENDPOINT: 'https://minio.internal', S3_BUCKET: 'mindos', S3_ACCESS_KEY: 'a', S3_SECRET_KEY: 'b'.repeat(10) })).toThrow(/SMS provider/);

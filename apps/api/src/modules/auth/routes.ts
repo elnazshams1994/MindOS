@@ -54,7 +54,7 @@ export async function authRoutes(app: FastifyInstance) {
         [phone],
       );
       const id = randomUUID();
-      const code = otpCode();
+      const code = cfg.DEV_FIXED_OTP ?? otpCode(); // the fixed code is refused in staging/production (config)
       await c.query(
         `insert into otp_challenges (id, phone_e164, code_hash, max_attempts, expires_at)
          values ($1, $2, $3, $4, now() + make_interval(secs => $5))`,

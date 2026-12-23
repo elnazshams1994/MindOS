@@ -9,6 +9,8 @@ const Env = z.object({
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
   OTP_PEPPER: z.string().min(16),
   SMS_PROVIDER: z.enum(['dev-outbox', 'memory']).default('dev-outbox'),
+  /** Private test instances only: every login code is this value, so anyone who can reach the app can sign in as anyone. */
+  DEV_FIXED_OTP: z.string().regex(/^\d{6}$/).optional(),
   WEB_ORIGIN: z.string().url().default('http://localhost:5173'),
   /** Public origin of the API as seen by browsers and payment gateways (dev: same as web via proxy). */
   API_ORIGIN: z.string().url().optional(),
@@ -88,6 +90,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const c = parsed.data;
   const isProd = c.NODE_ENV === 'production' || c.NODE_ENV === 'staging';
   if (c.NODE_ENV === 'production' && c.ZARINPAL_SANDBOX === 'on') throw new Error('ZARINPAL_SANDBOX is not allowed in production');
+  if (isProd && c.DEV_FIXED_OTP) throw new Error('DEV_FIXED_OTP disables login security and is not allowed outside development/test');
   if (isProd && (c.SMS_PROVIDER === 'dev-outbox' || c.SMS_PROVIDER === 'memory')) {
     throw new Error('A real SMS provider adapter is required outside development/test');
   }
