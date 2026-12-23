@@ -22,7 +22,7 @@ function takeInviteToken(): string | null {
 const initialInvite = takeInviteToken();
 
 export function App() {
-  const { me, loading } = useSession();
+  const { me, loading, choosing } = useSession();
   const [invite, setInvite] = useState(initialInvite);
   const path = usePath();
 
@@ -35,7 +35,7 @@ export function App() {
   if (invite) return <InviteAccept token={invite} done={() => setInvite(null)} />;
   // Platform staff hold no clinic membership: they get the platform panel, never a clinic view.
   if (!me.activeMembership && me.platformRole && me.memberships.length === 0) return <PlatformShell />;
-  if (!me.activeMembership) return <ClinicSelect />;
+  if (!me.activeMembership || choosing) return <ClinicSelect />;
   if (me.activeMembership.status === 'pending_consent') return <ConsentGate />;
   return me.activeMembership.role === 'patient' ? <PatientShell /> : <StaffShell />;
 }

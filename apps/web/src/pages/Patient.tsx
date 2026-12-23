@@ -77,7 +77,7 @@ function NotFound() {
 }
 
 function Profile() {
-  const { me, logout } = useSession();
+  const { me, logout, setChoosing } = useSession();
   const [form, setForm] = useState({ firstName: '', lastName: '' });
   const [saved, setSaved] = useState(false);
   const [consents, setConsents] = useState<ConsentState[]>([]);
@@ -133,7 +133,10 @@ function Profile() {
       <PushSettings />
       <MyData />
       <p className="muted small">وارد شده با {me?.user.phone.replace('+98', '0')}</p>
-      <button className="secondary" onClick={logout}>خروج از حساب</button>
+      <div className="row">
+        <button className="secondary" onClick={() => setChoosing(true)}>تعویض نقش یا کلینیک</button>
+        <button className="secondary" onClick={logout}>خروج از حساب</button>
+      </div>
     </section>
   );
 }

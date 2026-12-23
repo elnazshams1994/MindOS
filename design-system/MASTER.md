@@ -115,7 +115,7 @@ The styles live in `apps/web/src/theme.css` (look) and `styles.css` (tokens, bas
 ## 11. Staff, clinic manager and platform panels
 Same tokens, type and icons as the patient panel (tokens now live on `:root`, so every screen shares them). Desk work needs more density, so:
 
-- **Frame** — `components/StaffFrame.tsx` for therapist, reception, clinic manager and platform panels. ≥ 1000px: 252px white sidebar (logo, clinic · role, icon + label items, logout at the bottom). Below: sticky top bar with logo and logout, and a sideways-scrolling row of section pills; the current section is scrolled into view.
+- **Frame** — `components/StaffFrame.tsx` for therapist, reception, clinic manager and platform panels. ≥ 1000px: 252px white sidebar (logo, clinic · role, icon + label items, role switch and logout at the bottom). Below: sticky top bar with logo, role switch and logout, and a sideways-scrolling row of section pills; the current section is scrolled into view.
 - **Page title** — every section opens with an H1 (22px / 700) naming it, so people always know where they are.
 - **Nav icons** — داشبورد `dashboard` · مراجعان `folder` · برنامه `calendar` · درخواست‌ها `inbox` · ساعات کاری `clock` · پروفایل `user` · ثبت نوبت `calendarPlus` · گزارش‌ها `chart` · درمانگران `users` · کارکنان `briefcase` · حریم خصوصی `shield` · تنظیمات `sliders`. Platform: داشبورد `dashboard` · کلینیک‌ها `building` · هشدارها `bell` · وضعیت فنی `activity` · دسترسی پشتیبانی `key`.
 - **Grid** — cards in an auto-fit grid (min 320px), 16px gap, cards with a hairline.

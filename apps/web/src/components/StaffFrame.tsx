@@ -7,8 +7,8 @@ export interface NavItem { key: string; label: string; icon: IconName }
  * Shared frame for clinic staff and the platform panel (design-system/MASTER.md §11).
  * Desktop: a quiet sidebar with icon + label items. Mobile: a sticky top bar with a scrolling section row.
  */
-export function StaffFrame({ context, items, current, onSelect, onLogout, children, notice, tools }: {
-  context: string; items: NavItem[]; current: string; onSelect: (key: string) => void; onLogout: () => void;
+export function StaffFrame({ context, items, current, onSelect, onLogout, onSwitch, children, notice, tools }: {
+  context: string; items: NavItem[]; current: string; onSelect: (key: string) => void; onLogout: () => void; onSwitch?: () => void;
   children: ReactNode; notice?: ReactNode; tools?: ReactNode;
 }) {
   const active = items.find((i) => i.key === current);
@@ -29,6 +29,11 @@ export function StaffFrame({ context, items, current, onSelect, onLogout, childr
         <div className="staff-brand">
           <span className="p-mark" aria-hidden="true"><Icon name="leaf" size={24} /></span>
           <div><b>MindOS</b><span>{context}</span></div>
+          {onSwitch && (
+            <button className="staff-logout staff-switch" onClick={onSwitch} aria-label="تعویض نقش یا کلینیک">
+              <Icon name="switch" size={20} /><span>تعویض نقش</span>
+            </button>
+          )}
           <button className="staff-logout" onClick={onLogout} aria-label="خروج از حساب">
             <Icon name="logout" size={20} /><span>خروج</span>
           </button>

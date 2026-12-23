@@ -3,7 +3,7 @@
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import {
-  MANAGER_A, MANAGER_B, api, login, loginAs, makeApp, newPatient, newPhone, newStaff, type TestCtx,
+  MANAGER_A, MANAGER_B, activeMembershipId, api, login, loginAs, makeApp, newPatient, newPhone, newStaff, type TestCtx,
 } from './helpers.ts';
 
 let t: TestCtx;
@@ -92,6 +92,19 @@ describe('tenant isolation', () => {
     const other = (await t.admin.query(`select id from clinic_memberships where tenant_id = $1 and role = 'clinic_manager'`, [tenants.b])).rows[0].id;
     const s = await login(t, newPhone());
     expect((await api(t, s).post('/me/active-membership', { membershipId: other })).statusCode).toBe(403);
+  });
+
+  it('switching role within one session swaps the permissions, never adds them up', async () => {
+    const s = await newStaff(t, 'reception');
+    const desk = await activeMembershipId(t, s);
+    expect((await api(t, s).post('/clinics/clinic-b/patient-registrations')).statusCode).toBe(201);
+    const active = async () => (await api(t, s).get('/me')).json().data.activeMembership;
+    expect(await active()).toMatchObject({ role: 'patient', status: 'pending_consent' });
+    expect((await api(t, s).get('/clinic/settings')).statusCode).toBe(403);
+    expect((await api(t, s).post('/me/active-membership', { membershipId: desk })).statusCode).toBe(200);
+    expect(await active()).toMatchObject({ id: desk, role: 'reception' });
+    expect((await api(t, s).get('/clinic/settings')).statusCode).toBe(200);
+    expect((await api(t, s).get('/patient/profile')).statusCode).toBe(403);
   });
 
   it('database RLS: the app role sees nothing without tenant context and only its tenant with it', async () => {

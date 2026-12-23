@@ -31,7 +31,7 @@ export async function decide(c: ConsentState, granted: boolean) {
 
 /** Onboarding step: only the required consents, one screen, clear language. */
 export function ConsentGate() {
-  const { reload, logout } = useSession();
+  const { reload, logout, setChoosing } = useSession();
   const [items, setItems] = useState<ConsentState[]>([]);
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   const [error, setError] = useState('');
@@ -61,7 +61,10 @@ export function ConsentGate() {
         ))}
         <button className="primary" disabled={!all || busy} onClick={submit}>تأیید و ادامه</button>
         {error && <p className="error" role="alert">{error}</p>}
-        <button className="link" onClick={logout}>خروج</button>
+        <div className="row between">
+          <button className="link" onClick={() => setChoosing(true)}>تعویض نقش یا کلینیک</button>
+          <button className="link" onClick={logout}>خروج</button>
+        </div>
     </AuthCard>
   );
 }
