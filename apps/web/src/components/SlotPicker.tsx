@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { request } from '../lib/api';
 import { dayKey, fmtDay, fmtTime, modeLabel, type Slot } from '../lib/format';
+import { MonthCalendar } from './DatePicker';
 
-/** Day chips + time buttons. Only server-computed slots can be picked. */
+/** Month calendar (only days with a free slot are active) + time buttons. Only server-computed slots can be picked. */
 export function SlotPicker({ therapistId, modes, onPick, busy, waitlist }: {
   therapistId: string; modes: string[]; onPick: (s: Slot) => void; busy?: boolean;
   /** Patient side: offer the waiting list when nothing is free. */
@@ -43,11 +44,12 @@ export function SlotPicker({ therapistId, modes, onPick, busy, waitlist }: {
       {waitlist && slots?.length === 0 && (joined
         ? <p className="ok" role="status">در لیست انتظار هستید. اگر نوبتی خالی شود خبر می‌دهیم.</p>
         : <button type="button" className="secondary" onClick={join}>اگر نوبتی خالی شد خبرم کنید</button>)}
-      <div className="chips scroll">
-        {days.map(([k, list]) => (
-          <button key={k} className={'chip' + (day === k ? ' on' : '')} onClick={() => setDay(k)}>{fmtDay(list[0]!.start)}</button>
-        ))}
-      </div>
+      {day && days.length > 0 && (
+        <>
+          <MonthCalendar label="روز جلسه" value={day} onChange={setDay} min={days[0]![0]} max={days[days.length - 1]![0]} enabled={(d) => days.some(([k]) => k === d)} />
+          <p className="small muted" aria-live="polite">ساعت‌های خالی {fmtDay(days.find(([k]) => k === day)![1][0]!.start)}</p>
+        </>
+      )}
       <div className="times">
         {days.find(([k]) => k === day)?.[1].map((s) => (
           <button key={s.start} className="time" disabled={busy} onClick={() => onPick(s)}>{fmtTime(s.start)}</button>

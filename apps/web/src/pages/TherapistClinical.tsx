@@ -1,3 +1,5 @@
+import { DatePicker } from '../components/DatePicker';
+import { today } from '../lib/jalali';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Icon } from '../components/Icon';
 import { canEnterVoice } from './PatientCare';
@@ -281,14 +283,14 @@ function Goals({ d, run, writable }: { d: CaseData; run: Run; writable: boolean 
 }
 
 function HomeworkAdmin({ d, run, writable }: { d: CaseData; run: Run; writable: boolean }) {
-  const [f, setF] = useState({ kind: 'text' as 'text' | 'checklist', title: '', instructions: '', items: '', due: '' });
+  const [f, setF] = useState({ kind: 'text' as 'text' | 'checklist', title: '', instructions: '', items: '', due: '', dueTime: '23:59' });
   const [feedback, setFeedback] = useState<Record<string, string>>({});
   function assign(e: FormEvent) {
     e.preventDefault();
     run(() => request('POST', `/cases/${d.id}/homework`, {
       kind: f.kind, title: f.title, instructions: f.instructions.trim() || null,
       checklist: f.kind === 'checklist' ? f.items.split('\n').map((s) => s.trim()).filter(Boolean) : [],
-      dueAt: f.due ? new Date(f.due).toISOString() : null,
+      dueAt: f.due ? new Date(`${f.due}T${f.dueTime || '23:59'}:00+03:30`).toISOString() : null, // clinic time
     })).then(() => setF({ ...f, title: '', instructions: '', items: '' }));
   }
   return (
@@ -303,7 +305,10 @@ function HomeworkAdmin({ d, run, writable }: { d: CaseData; run: Run; writable: 
           <textarea rows={2} value={f.instructions} onChange={(e) => setF({ ...f, instructions: e.target.value })} placeholder="توضیحات" maxLength={4000} />
           {f.kind === 'checklist' && <textarea rows={3} value={f.items} onChange={(e) => setF({ ...f, items: e.target.value })} placeholder="هر مورد در یک خط" required />}
           <label htmlFor="hwdue">مهلت (اختیاری)</label>
-          <input id="hwdue" type="datetime-local" value={f.due} onChange={(e) => setF({ ...f, due: e.target.value })} />
+          <div className="date-time">
+            <DatePicker id="hwdue" label="مهلت تمرین" placeholder="بدون مهلت" clearable min={today()} value={f.due} onChange={(due) => setF({ ...f, due })} />
+            {f.due && <input type="time" aria-label="ساعت مهلت" value={f.dueTime} onChange={(e) => setF({ ...f, dueTime: e.target.value })} />}
+          </div>
           <button className="primary">ارسال تمرین</button>
         </form>
       )}

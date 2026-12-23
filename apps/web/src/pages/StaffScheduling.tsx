@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { canEnterVoice } from './PatientCare';
 import { WeekGrid } from '../components/WeekGrid';
 import { SlotPicker } from '../components/SlotPicker';
+import { DatePicker } from '../components/DatePicker';
+import { midnight, today } from '../lib/jalali';
 import { request } from '../lib/api';
 import {
   apptStatusLabel, dayKey, fmtDay, fmtTime, fmtToman, modeLabel, paymentLabel, supportAreaLabel, weekdayLabel, weekdayOrder,
@@ -13,7 +15,7 @@ const DAY = 86_400_000;
 
 /** Week schedule. Therapist: own appointments. Desk (reception/manager): whole clinic. L2 data only. */
 export function ScheduleView({ desk, joinVoice }: { desk: boolean; joinVoice?: (appointmentId: string) => void }) {
-  const [weekStart, setWeekStart] = useState(() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); });
+  const [weekStart, setWeekStart] = useState(() => Date.parse(midnight(today())));
   const [items, setItems] = useState<Appointment[]>([]);
   const [view, setView] = useState<'list' | 'grid'>('list');
   const [therapist, setTherapist] = useState('');
@@ -79,6 +81,7 @@ export function ScheduleView({ desk, joinVoice }: { desk: boolean; joinVoice?: (
             {([['list', 'فهرست'], ['grid', 'تقویم']] as const).map(([k, l]) => <button key={k} className={view === k ? 'on' : ''} aria-pressed={view === k} onClick={() => setView(k)}>{l}</button>)}
           </div>
           <button className="link" onClick={() => setWeekStart(weekStart - 7 * DAY)}>هفته قبل</button>
+          <DatePicker label="شروع هفته" value={dayKey(new Date(weekStart).toISOString())} onChange={(d) => setWeekStart(Date.parse(midnight(d)))} />
           <button className="link" onClick={() => setWeekStart(weekStart + 7 * DAY)}>هفته بعد</button>
         </div>
       </div>

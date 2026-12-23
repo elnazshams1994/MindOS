@@ -69,6 +69,7 @@ Line icons, Lucide set, 24×24 viewBox, stroke 1.75, `currentColor`. **No emoji 
 - **Bottom nav** — 5 items, icon + label, active = primary colour + soft pill behind icon, `aria-current="page"`, 64px tall + safe area.
 - **Quick actions** — 4-up grid of 48px+ tiles.
 - **Status chips** — text + icon, never colour only: «انجام شد» ✓, «در انتظار», «مهلت: ۳ روز».
+- **Date picker** — `components/DatePicker.tsx`, the only way to choose a day: Jalali month grid, Saturday first, opened from a field (`DatePicker`) or shown inline for booking (`MonthCalendar`). Never a native `type="date"` input, a list of days or day chips. Values stay `YYYY-MM-DD` Gregorian.
 - **Timeline** — vertical line on the start side (right in RTL), dots in sand/primary.
 
 ## 8. Motion

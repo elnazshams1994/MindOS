@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { download, request, toPersianDigits as fa } from '../lib/api';
+import { DatePicker } from '../components/DatePicker';
+import { addDays, fullDate, JALALI_MONTHS, monthDays, monthStart, today } from '../lib/jalali';
 import { apptStatusLabel, fmtDateTime, fmtTime } from '../lib/format';
 
 /** Amounts in a report or a total: zero is «۰ تومان», not «رایگان» (that label is for a session fee). */
-const fullDate = (ymd: string) => new Intl.DateTimeFormat('fa-IR-u-ca-persian', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(ymd + 'T12:00:00Z'));
 const toman = (rials: number) => `${new Intl.NumberFormat('fa-IR').format(Math.round(rials / 10))} تومان`;
 
 /** Clinic manager screens. Everything here is aggregated (L1/L2): no clinical content, no case lists. */
@@ -149,23 +150,13 @@ export function ManagerDashboard({ go }: { go: (tab: string) => void }) {
 
 // ---------------------------------------------------------------------------
 interface Report { kind: string; title: string; from: string; to: string; calendar?: 'jalali' | 'gregorian'; columns: { key: string; label: string }[]; rows: Record<string, string | number>[] }
-const today = () => new Date().toISOString().slice(0, 10);
 const monthsAgo = (m: number) => { const d = new Date(); d.setMonth(d.getMonth() - m); return d.toISOString().slice(0, 10); };
-const JALALI_MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
-const persianParts = new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn', { year: 'numeric', month: 'numeric', day: 'numeric', timeZone: 'UTC' });
-const jParts = (iso: string) => {
-  const p = persianParts.formatToParts(new Date(iso + 'T12:00:00Z'));
-  return { y: Number(p.find((x) => x.type === 'year')!.value), m: Number(p.find((x) => x.type === 'month')!.value), d: Number(p.find((x) => x.type === 'day')!.value) };
-};
-const addDays = (iso: string, n: number) => new Date(Date.parse(iso + 'T12:00:00Z') + n * 86_400_000).toISOString().slice(0, 10);
 /** First and last Gregorian day of the Jalali month that is `back` months before the current one. */
 function jalaliMonthRange(back: number): [string, string] {
   let day = today();
-  for (let i = 0; i < back; i++) day = addDays(day, -jParts(day).d); // last day of the previous month
-  const start = addDays(day, 1 - jParts(day).d);
-  let end = start;
-  while (jParts(addDays(end, 1)).m === jParts(start).m) end = addDays(end, 1);
-  return [start, end];
+  for (let i = 0; i < back; i++) day = addDays(monthStart(day), -1);
+  const days = monthDays(day);
+  return [days[0]!, days[days.length - 1]!];
 }
 
 function monthLabel(key: string, cal: 'jalali' | 'gregorian') {
@@ -202,9 +193,9 @@ export function Reports() {
           <option value="intake">پذیرش مراجعان به تفکیک ماه</option>
         </select>
         <label htmlFor="rf">از</label>
-        <input id="rf" type="date" dir="ltr" value={from} max={to} onChange={(e) => setFrom(e.target.value)} />
+        <DatePicker id="rf" label="از تاریخ" value={from} max={to} onChange={setFrom} />
         <label htmlFor="rt">تا</label>
-        <input id="rt" type="date" dir="ltr" value={to} min={from} onChange={(e) => setTo(e.target.value)} />
+        <DatePicker id="rt" label="تا تاریخ" value={to} min={from} onChange={setTo} />
         <label htmlFor="rc">تقویم</label>
         <select id="rc" value={calendar} onChange={(e) => setCalendar(e.target.value as 'jalali' | 'gregorian')}>
           <option value="jalali">شمسی</option>
