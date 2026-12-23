@@ -1,0 +1,320 @@
+/* =====================================================================================
+   MindOS visual language v2 — design-system/MASTER.md.
+   Loaded after styles.css. Tokens live on :root there; this file holds the pieces that give
+   the product its look: quiet pale navy hero, path line, display type, desktop frame, sign-in.
+   ===================================================================================== */
+body { background: var(--bg); -webkit-font-smoothing: antialiased; }
+h2, h3, h4, .hero-date, .auth-line { text-wrap: balance; }
+.card { border-radius: var(--radius); }
+.card.soft, .card.sand { box-shadow: none; }
+.card.soft { background: var(--soft); }
+.card.sand { background: var(--sand-50); }
+button.primary { box-shadow: 0 1px 0 rgb(59 80 109 / .18); }
+.p-mark { width: 40px; height: 40px; border-radius: 12px; background: var(--primary); color: #fff; display: grid; place-items: center; flex: none; }
+
+/* ---- Frame ---------------------------------------------------------------- */
+.patient { padding-bottom: env(safe-area-inset-bottom); }
+.patient .content { max-width: 640px; padding: 20px 20px 112px; }
+.patient .bottom-nav { z-index: 20; grid-template-columns: repeat(5, minmax(0, 1fr)); background: var(--surface); border-top: 1px solid var(--line); }
+.patient .bottom-nav button { position: relative; min-height: 64px; padding: 10px 2px 6px; gap: 4px; font-size: .72rem; font-weight: 500; color: var(--muted); border-radius: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.patient .bottom-nav .pill { display: grid; place-items: center; }
+.patient .bottom-nav button.active { color: var(--primary-strong); font-weight: 600; }
+.patient .bottom-nav button.active::before { content: ''; position: absolute; top: 0; inset-inline: 28%; height: 3px; border-radius: 0 0 3px 3px; background: var(--accent); }
+.nav-brand, .nav-help { display: none; }
+
+@media (min-width: 1000px) {
+  .shell.patient { display: grid; grid-template-columns: 248px minmax(0, 1fr); align-items: start; }
+  .patient .bottom-nav { position: sticky; top: 0; inset: auto; height: 100dvh; display: flex; flex-direction: column; gap: 4px; padding: 28px 16px 24px; border: 0; border-inline-end: 1px solid var(--line); background: var(--surface); }
+  .patient .nav-brand { display: flex; align-items: center; gap: 12px; padding: 0 10px 28px; color: var(--ink); font-size: 1.1rem; }
+  .patient .nav-brand .p-mark { background: var(--primary); }
+  .patient .bottom-nav button { flex-direction: row; justify-content: flex-start; gap: 12px; min-height: 48px; padding: 0 14px; font-size: .95rem; border-radius: var(--radius-sm); color: var(--muted); }
+  .patient .bottom-nav button:hover { background: var(--soft); color: var(--primary-strong); }
+  .patient .bottom-nav button.active { background: var(--accent-50); color: var(--primary-strong); }
+  .patient .bottom-nav button.active::before { inset: 14px 0 14px auto; width: 3px; height: auto; border-radius: 3px; background: var(--accent); }
+  .patient .nav-help { display: block; margin: auto 14px 0; font-size: .8rem; line-height: 1.9; color: var(--muted); }
+  .patient .nav-help a { color: var(--primary-strong); }
+  .patient .content { max-width: 760px; margin: 0 auto; padding: 44px 40px 64px; }
+  .patient .content.wide-page { max-width: 1120px; }
+  .patient .p-emergency { display: none; }
+}
+
+/* ---- Type ----------------------------------------------------------------- */
+.patient section > h2, .hero-date, .p-hello b, .auth-title, .page-head h1 { font-weight: 800; letter-spacing: 0; }
+.patient section > h2 { font-size: 1.5rem; line-height: 1.5; margin: 0 0 16px; }
+.patient h3 { font-size: 1.08rem; font-weight: 700; }
+.patient h4 { color: var(--ink); }
+.p-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 0 20px; }
+.p-hello { margin: 0; font-size: .9rem; line-height: 1.5; color: var(--muted); }
+.p-hello b { display: block; font-size: 1.6rem; line-height: 1.5; color: var(--ink); }
+.p-section-title { display: flex; align-items: center; justify-content: space-between; margin: 0 0 8px; }
+.p-section-title h3 { margin: 0; }
+@media (min-width: 1000px) {
+  .p-top > .p-mark { display: none; }
+  .p-hello b { font-size: 2.05rem; }
+  .patient section > h2 { font-size: 1.9rem; margin-bottom: 24px; }
+}
+
+/* ---- Home ----------------------------------------------------------------- */
+.home { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
+.home-main, .home-aside { display: grid; gap: 16px; align-content: start; min-width: 0; }
+.home .card { margin: 0; }
+.home-main:empty { display: none; }
+@media (min-width: 1000px) {
+  .home { grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); gap: 24px; }
+  .home-hero { grid-column: 1 / -1; }
+}
+
+/* Hero: the one tinted surface on a page, so the next step is never in doubt. */
+.p-hero { background: var(--calm); color: var(--ink); border-radius: 24px; padding: 26px 22px 22px; }
+.p-hero p { margin: 0; }
+.hero-kicker { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: .9rem; color: var(--calm-ink); }
+.hero-count { color: var(--accent-ink); font-weight: 600; }
+.hero-date { font-size: 1.85rem; line-height: 1.45; margin: 10px 0 10px; color: var(--ink); }
+.p-hero .hero-meta { display: flex; flex-wrap: wrap; gap: 4px 18px; color: var(--calm-ink); font-size: .95rem; }
+.hero-meta span, .p-hero .hero-note { display: inline-flex; align-items: center; gap: 7px; }
+.p-hero .hero-note { margin-top: 10px; font-size: .875rem; color: var(--accent-ink); }
+.p-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.p-actions button { flex: 1; min-width: 132px; min-height: 52px; margin: 0; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; }
+.p-hero .p-actions button.primary { background: var(--primary); color: #fff; box-shadow: none; }
+.p-hero .p-actions button.primary:hover:not(:disabled) { background: var(--primary-strong); }
+.p-hero .p-actions button.ghost { background: var(--surface); color: var(--primary-strong); box-shadow: none; }
+.p-hero .p-actions button.ghost:hover { background: var(--soft); }
+.p-hero button:focus-visible { outline-color: var(--primary-strong); }
+@media (min-width: 1000px) {
+  .p-hero { padding: 36px 40px; }
+  .hero-date { font-size: 2.7rem; }
+  .p-hero .hero-meta { font-size: 1.05rem; }
+  .p-hero .p-actions button { flex: none; min-width: 168px; }
+  .hero-kicker { justify-content: flex-start; font-size: 1rem; }
+}
+
+/* Path line */
+.path { position: relative; margin: 24px 0 0; }
+.path-line { position: absolute; inset: 0 0 auto; width: 100%; height: 40px; overflow: visible; }
+.path-line polyline { fill: none; stroke-width: 2px; vector-effect: non-scaling-stroke; stroke-linecap: round; }
+.path-line .walked { stroke: var(--accent); }
+.path-line .ahead { stroke: #7d8ca3; stroke-dasharray: 2 7; }
+.path ol { list-style: none; margin: 0; padding: 46px 0 0; display: flex; position: relative; }
+.path li { flex: 1; min-width: 0; text-align: center; font-size: .82rem; line-height: 1.5; color: var(--calm-ink); }
+.path .node { position: absolute; width: 20px; height: 20px; margin: -10px -10px 0 0; border-radius: 50%; display: grid; place-items: center; background: var(--calm); box-shadow: inset 0 0 0 2px #6b7c95; }
+.path li { position: static; }
+.path .done .node { background: var(--accent); color: #fff; box-shadow: none; }
+.path .now .node { box-shadow: inset 0 0 0 6px var(--accent), 0 0 0 5px rgb(74 138 69 / .25); background: #fff; }
+.path .now { color: var(--ink); font-weight: 600; }
+.path .path-label { display: block; padding: 0 2px; }
+
+/* The therapist's words, set like something worth keeping. */
+.p-quote { margin: 0; padding: 26px 24px 14px; background: var(--gentle-50); border-radius: var(--radius); }
+.p-quote blockquote { margin: 0; font-weight: 500; font-size: 1.12rem; line-height: 1.95; color: var(--ink); }
+.p-quote figcaption { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; margin-top: 14px; font-size: .875rem; color: var(--muted); }
+.patient .p-note { font-weight: 400; font-size: 1.02rem; line-height: 1.95; }
+@media (min-width: 1000px) { .p-quote { padding: 32px 34px 18px; } .p-quote blockquote { font-size: 1.3rem; } }
+
+.p-card-head { min-height: 28px; }
+.homework .p-chip { flex: none; }
+.ticks { list-style: none; margin: 8px 0 14px; padding: 0; }
+.ticks li { display: flex; align-items: center; gap: 12px; min-height: 44px; border-top: 1px solid var(--line); }
+.ticks li:first-child { border-top: 0; }
+.ticks li.done { color: var(--muted); }
+.p-tick { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 2px #7b879a; color: transparent; flex: none; }
+.p-tick.done, .ticks li.done .p-tick { background: var(--accent); box-shadow: none; color: #fff; }
+
+.card.rows { padding: 4px 18px; }
+.row-link { width: 100%; display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 8px 0; background: none; color: var(--ink); text-align: start; border-radius: 0; border-top: 1px solid var(--line); }
+.row-link:first-child { border-top: 0; }
+.row-link > .icon { color: var(--muted); }
+.row-link:hover b { color: var(--primary); }
+.row-text { flex: 1; min-width: 0; line-height: 1.6; }
+.row-text b { display: block; font-weight: 600; font-size: .97rem; }
+.row-text > span { display: block; font-size: .85rem; color: var(--muted); }
+.goal-card { display: block; width: 100%; text-align: start; color: var(--ink); min-height: 0; padding: 18px; }
+.goal-card b { display: block; font-weight: 600; line-height: 1.7; }
+.goal-card:hover b { color: var(--primary); }
+.patient .p-more { font-weight: 600; }
+.p-emergency { justify-content: center; margin-top: 24px; }
+
+/* ---- Therapists ----------------------------------------------------------- */
+.p-hscroll { display: flex; gap: 12px; overflow-x: auto; margin: 0 -20px; padding: 2px 20px 10px; scrollbar-width: none; }
+.p-hscroll::-webkit-scrollbar { display: none; }
+.p-therapist { flex: none; width: 216px; background: var(--surface); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); }
+.p-therapist h4 { margin: 14px 0 0; font-size: 1.02rem; font-weight: 700; }
+.p-therapist p { margin: 0; }
+.p-therapist .p-therapist-areas { margin: 10px 0 2px; }
+.p-avatar { width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 1.25rem; flex: none; }
+.p-avatar.sm { width: 52px; height: 52px; font-size: 1.1rem; }
+.p-avatar.t1 { background: var(--gentle); color: #5e2c28; }
+.p-therapist-full { display: flex; gap: 16px; align-items: center; }
+.p-therapist-full > div { flex: 1; min-width: 0; }
+.guide { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 24px; }
+.guide h3 { margin-bottom: 2px; }
+@media (min-width: 1000px) {
+  .p-hscroll { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); margin: 0; padding: 1px; overflow: visible; }
+  .p-therapist { width: auto; }
+  .directory { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 16px; align-items: stretch; }
+  .directory .card { margin: 0; display: flex; flex-direction: column; padding: 24px; }
+  .directory .card > button { margin-top: auto !important; }
+  .directory .card > .with-icon { padding-bottom: 14px; }
+}
+
+/* ---- Sessions ------------------------------------------------------------- */
+.date-block { flex: none; width: 62px; padding: 8px 0 7px; border-radius: 14px; background: var(--soft); color: var(--primary-strong); text-align: center; line-height: 1.2; }
+.date-block b { display: block; font-weight: 800; font-size: 1.45rem; line-height: 1.2; }
+.date-block span { font-size: .75rem; }
+.date-block.quiet { background: none; color: var(--muted); }
+.date-block.quiet b { font-size: 1.2rem; font-weight: 700; }
+.appt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.appt-body { flex: 1; min-width: 130px; }
+.appt h4 { margin: 0; font-size: 1rem; font-weight: 600; color: var(--ink); }
+.appt p { margin: 0; }
+.appt > .row { flex-basis: 100%; border-top: 1px solid var(--line); margin-top: 8px; padding-top: 6px; }
+.appt > .row:empty { display: none; }
+.appt.past { padding: 6px 0; border-top: 1px solid var(--line); }
+.appt.past:first-child { border-top: 0; }
+.wizard-steps { display: flex; gap: 6px; max-width: 200px; margin-bottom: 20px; }
+.wizard-steps i { flex: 1; height: 4px; border-radius: 4px; background: var(--sage-100); }
+.wizard-steps i.on { background: var(--accent); }
+.patient .chip, .patient .time { box-shadow: var(--shadow); background: var(--surface); border: 0; min-height: 48px; }
+.patient .chip.on { background: var(--primary); color: #fff; box-shadow: none; }
+.patient .time:hover:not(:disabled) { box-shadow: inset 0 0 0 2px var(--primary); }
+.patient .list-button { background: var(--surface); box-shadow: var(--shadow); min-height: 60px; font-weight: 500; }
+.patient .list-button.on { background: var(--primary); box-shadow: none; }
+.patient button.secondary { font-weight: 600; }
+
+/* ---- Therapy memory ------------------------------------------------------- */
+.p-seg { display: flex; gap: 22px; margin: 0 0 24px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.p-seg::-webkit-scrollbar { display: none; }
+.p-seg button { flex: none; min-height: 48px; padding: 0 2px; background: none; color: var(--muted); border-radius: 0; white-space: nowrap; font-size: .95rem; font-weight: 500; border-bottom: 3px solid transparent; }
+.p-seg button:hover { color: var(--ink); }
+.p-seg button[aria-pressed="true"] { color: var(--accent-ink); border-bottom-color: var(--accent); font-weight: 700; }
+.p-goal { padding: 14px 0; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+.p-goal:first-child, .p-card-head + .p-goal { border-top: 0; padding-top: 4px; }
+.p-goal b { font-weight: 500; }
+.p-goal small { display: block; font-size: .8rem; color: var(--muted); }
+.p-timeline { position: relative; padding-inline-start: 30px; margin-top: 12px; }
+.p-timeline::before { content: ''; position: absolute; inset-inline-start: 7px; top: 14px; bottom: 26px; width: 2px; background: var(--accent); }
+.p-tl { position: relative; padding-bottom: 28px; }
+.p-tl::before { content: ''; position: absolute; inset-inline-start: -30px; top: 6px; width: 16px; height: 16px; border-radius: 50%; background: var(--bg); box-shadow: inset 0 0 0 3px var(--accent); }
+.p-tl.now::before { background: var(--accent); }
+.p-tl .date { font-size: .875rem; font-weight: 600; color: var(--muted); }
+.p-tl p { margin: 4px 0 0; }
+
+/* ---- Forms, messages, clinic ---------------------------------------------- */
+.p-check { width: 100%; display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 10px 0; background: none; border-radius: 0; border-top: 1px solid var(--line); text-align: start; color: var(--ink); }
+.p-card-head + .p-check { border-top: 0; }
+.p-check:disabled { opacity: 1; cursor: default; }
+.p-check:hover:not(:disabled) b { color: var(--primary); }
+.p-check-txt { flex: 1; display: flex; flex-direction: column; line-height: 1.6; }
+.p-check-txt b { font-weight: 600; }
+.p-check-txt span { font-size: .85rem; color: var(--muted); }
+.patient .emergency { border: 0; background: none; border-radius: 0; padding: 0 0 12px; border-bottom: 1px solid var(--line); }
+.patient .emergency a.chip { min-height: 44px; font-size: .875rem; }
+.patient .emergency.strong { background: var(--danger-50); border: 2px solid var(--danger); border-radius: 16px; padding: 14px; }
+.patient .bubble { border: 0; padding: 12px 16px; border-radius: 18px; box-shadow: var(--shadow); }
+.patient .bubble.mine { background: var(--accent-50); color: var(--ink); box-shadow: none; border-end-start-radius: 6px; }
+.patient .bubble.mine .muted { color: var(--muted); }
+.patient .bubble.mine a, .patient .bubble.mine button.link { color: var(--primary-strong); }
+.patient .bubble.theirs { border-end-end-radius: 6px; }
+.patient .bubble.flagged { box-shadow: 0 0 0 2px var(--danger); }
+@media (min-width: 1000px) { .patient .bubble { max-width: 62%; } }
+.clinic-about .p-card-head h3 { font-size: 1.25rem; }
+.voice-stage { text-align: center; padding: 2rem 1rem; border-radius: var(--radius); background: var(--soft); margin: 1rem 0; }
+
+/* ---- Staff frame: same light rail on desktop -------------------------------- */
+.page-head h1 { font-size: 1.4rem; line-height: 1.5; }
+@media (min-width: 1000px) {
+  .page-head h1 { font-size: 1.7rem; }
+  .staff:not(.voice-only) .staff-side { background: var(--surface); border: 0; border-inline-end: 1px solid var(--line); }
+  .staff:not(.voice-only) .staff-brand b { color: var(--ink); }
+  .staff:not(.voice-only) .staff-brand .p-mark { background: var(--primary); }
+  .staff:not(.voice-only) .staff-brand > div > span { color: var(--muted); }
+  .staff:not(.voice-only) .staff-side nav button, .staff:not(.voice-only) .staff-logout { color: var(--muted); }
+  .staff:not(.voice-only) .staff-side nav button:hover, .staff:not(.voice-only) .staff-logout:hover { background: var(--soft); color: var(--primary-strong); }
+  .staff:not(.voice-only) .staff-side nav button.on { background: var(--accent-50); color: var(--primary-strong); box-shadow: inset -3px 0 0 var(--accent); }
+}
+
+/* ---- Sign-in --------------------------------------------------------------- */
+.auth { min-height: 100dvh; display: grid; grid-template-rows: auto 1fr; background: var(--surface); }
+.auth-side { background: var(--calm); color: var(--ink); padding: 24px 24px 28px; }
+.auth .brand { margin: 0; }
+.auth .brand .p-mark { background: var(--primary); }
+.auth .brand > div { line-height: 1.4; }
+.auth .brand b { display: block; font-size: 1.1rem; font-weight: 700; }
+.auth .brand > div > span { display: block; font-size: .85rem; color: var(--calm-ink); }
+.auth-line { font-weight: 800; font-size: 1.75rem; line-height: 1.5; margin: 28px 0 0; }
+.auth-side .path { display: none; }
+.auth-main { display: grid; padding: 32px 24px; }
+.auth-form { width: 100%; max-width: 420px; margin: 0 auto; }
+.auth-title { font-size: 1.6rem; line-height: 1.5; margin: 0 0 6px; }
+.auth-foot { margin-top: 28px; }
+.auth-foot .p-privacy { margin: 0; }
+.auth .badge { background: var(--surface); }
+.auth .list-button { background: var(--soft); }
+.auth-form > button.primary { display: block; width: 100%; min-height: 52px; margin-top: 16px; }
+.auth-form > button.link { display: block; margin: 8px auto 0; }
+@media (min-width: 1000px) {
+  .auth { grid-template: 1fr / minmax(400px, 5fr) 7fr; }
+  .auth-side { display: flex; flex-direction: column; justify-content: space-between; padding: 44px 48px 56px; }
+  .auth-side .path { display: block; margin-top: 40px; }
+  .auth-line { font-size: 2.7rem; line-height: 1.5; }
+  .auth-main { align-items: center; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .patient button, .auth button { transition: background-color .18s ease-out, color .18s ease-out, box-shadow .18s ease-out; }
+}
+@media print { .patient .bottom-nav { display: none; } .p-hero { background: none; color: #000; } }
+
+/* ---- Details ---------------------------------------------------------------- */
+.patient .chips.scroll { scrollbar-width: none; }
+.patient .chips.scroll::-webkit-scrollbar { display: none; }
+.patient .consent input[type="checkbox"], .auth .consent input[type="checkbox"] { flex: none; width: 24px; height: 24px; }
+.patient .emergency .row { gap: 8px; }
+.patient .emergency a.chip { display: inline-flex; align-items: center; gap: 6px; padding: 0 14px; }
+@media (max-width: 420px) { .p-seg { gap: 16px; } .p-seg button { font-size: .88rem; } .patient .p-seg { margin-inline: -4px; } }
+.patient .p-emergency a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; }
+.patient .chart summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+
+/* Palette chosen by the owner (Here We Go Therapy): white, navy and its tints, with lilac
+   only in a few small things. No teal: the owner asked for navy in its place, and for less lilac. */
+.card.gentle { background: var(--gentle-50); box-shadow: none; }
+.card.gentle p, .patient .card.gentle .p-more { color: var(--gentle-ink); }
+.patient .p-quote .p-more { color: var(--primary-strong); }
+.patient .p-count { background: var(--care-ink); }
+.patient .p-tag { background: var(--accent-50); color: var(--accent-ink); }
+.goal-card { background: var(--sky-50); box-shadow: none; }
+
+.hero-count { color: var(--ink); background: var(--care); border-radius: 999px; padding: 2px 12px; }
+.path .now .node { background: var(--care); box-shadow: inset 0 0 0 3px #fff, 0 0 0 3px var(--gentle); }
+.row-ic { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; }
+.row-ic.blue, .row-ic.yellow, .p-avatar.t0 { background: var(--primary); color: #fff; }
+.row-ic.green, .row-ic.pink, .p-avatar.t1 { background: var(--sage-100); color: var(--ink); }
+.row-ic.purple, .p-avatar.t2 { background: var(--care); color: var(--ink); }
+.p-chip.wait { background: var(--care); color: var(--ink); }
+.appt .date-block:not(.quiet) { background: var(--gentle); color: #fff; }
+.appt .date-block:not(.quiet) * { color: inherit; }
+@media (max-width: 999px) {
+  .patient .bottom-nav button.active::before { display: none; }
+  .patient .bottom-nav .pill { padding: 3px 16px; border-radius: 999px; }
+  .patient .bottom-nav button { padding-top: 7px; gap: 2px; }
+  .patient .bottom-nav button.active .pill { background: var(--primary); color: #fff; }
+}
+
+/* ---- Psychology symbols: line drawings, one per card at most ------------- */
+.symbol { flex: none; display: block; color: var(--gentle); }
+.symbol-2 { stroke: #b877bd; }
+.with-symbol { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: start; }
+.with-symbol > .symbol { grid-column: 2; grid-row: 1; }
+.p-quote.with-symbol figcaption { grid-column: 1 / -1; }
+.goal-card.with-symbol { align-items: center; text-align: right; }
+.goal-card.with-symbol > span:first-child { display: grid; gap: 4px; }
+.home-hero { position: relative; }
+.home-hero > .symbol { position: absolute; left: 20px; top: 70px; width: 76px; height: 76px; }
+.home-hero > .hero-date, .home-hero > .hero-meta { padding-left: 84px; }
+.auth-side { position: relative; }
+.auth-side > .symbol { position: absolute; left: 24px; bottom: 26px; width: 84px; height: 84px; }
+@media (min-width: 1000px) {
+  .home-hero > .symbol { left: 44px; top: 32px; width: 148px; height: 148px; }
+  .home-hero > .hero-date, .home-hero > .hero-meta { padding-left: 180px; }
+  .auth-side > .symbol { position: static; width: 208px; height: 208px; align-self: center; }
+}

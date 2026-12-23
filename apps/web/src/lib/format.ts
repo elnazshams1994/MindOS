@@ -2,10 +2,20 @@ const TZ = 'Asia/Tehran';
 
 export const fmtDay = (iso: string) =>
   new Intl.DateTimeFormat('fa-IR-u-ca-persian', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(iso));
+const part = (iso: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('fa-IR-u-ca-persian', { timeZone: TZ, ...o }).format(new Date(iso));
+export const fmtDayNum = (iso: string) => part(iso, { day: 'numeric' });
+export const fmtMonth = (iso: string) => part(iso, { month: 'long' });
+export const fmtWeekday = (iso: string) => part(iso, { weekday: 'long' });
 export const fmtTime = (iso: string) =>
   new Intl.DateTimeFormat('fa-IR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 export const fmtDateTime = (iso: string) => `${fmtDay(iso)} · ساعت ${fmtTime(iso)}`;
 export const dayKey = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(iso));
+/** "امروز", "فردا", "۴ روز دیگر" — by calendar day in Tehran, not by 24-hour blocks. */
+export function fmtRelativeDay(iso: string) {
+  const days = Math.round((Date.parse(dayKey(iso)) - Date.parse(dayKey(new Date().toISOString()))) / 86_400_000);
+  if (days <= 0) return 'امروز';
+  return days === 1 ? 'فردا' : `${new Intl.NumberFormat('fa-IR').format(days)} روز دیگر`;
+}
 /** Prices are stored in rials and shown in tomans. */
 export const fmtToman = (rials: number) => rials === 0 ? 'رایگان' : `${new Intl.NumberFormat('fa-IR').format(Math.round(rials / 10))} تومان`;
 

@@ -6,8 +6,8 @@ export interface ProgressPoint { id: string; measure: string; score: number; rec
 export const measureLabel: Record<string, string> = { mood: 'حال کلی', anxiety: 'اضطراب', sleep: 'کیفیت خواب', stress: 'استرس' };
 const fa = (n: number) => new Intl.NumberFormat('fa-IR').format(n);
 
-// One series: one hue (validated: lightness, chroma ≥ 0.10, ≥ 3:1 on white). No legend; the title names it.
-const SERIES = '#00897b';
+// One series: one hue, the palette's navy, ≥ 3:1 on white. No legend; the title names it.
+const SERIES = '#3b506d';
 const W = 320, H = 150, PAD = { l: 28, r: 12, t: 12, b: 22 };
 
 /** 0–10 scores over time for one measure, with hover tooltip and a table view. Time runs left → right. */
