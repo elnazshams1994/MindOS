@@ -1,4 +1,5 @@
 // Phase 11: payment gateway adapter, lost-callback settlement, refund records, second factor and staff management of the platform.
+import { migrationChecksum } from '../scripts/migrate-lib.ts';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -284,5 +285,13 @@ describe('platform second factor', () => {
     expect((await api(t, s).get('/platform/me')).statusCode).toBe(401); // sessions ended
     expect((await api(t, owner).post(`/platform/staff/${id}/revoke`)).statusCode).toBe(200);
     expect((await api(t, await login(t, phone)).get('/platform/me')).statusCode).toBe(403);
+  });
+});
+
+describe('migration checksums', () => {
+  it('ignore line endings but not content', () => {
+    const lf = migrationChecksum('create table a (\n  id int\n);\n'), crlf = migrationChecksum('create table a (\r\n  id int\r\n);\r\n');
+    expect(crlf).toEqual(lf);
+    expect(lf.accepted).not.toContain(migrationChecksum('create table a (\n  id bigint\n);\n').checksum);
   });
 });

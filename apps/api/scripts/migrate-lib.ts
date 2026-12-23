@@ -6,6 +6,15 @@ import pg from 'pg';
 
 const MIGRATIONS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'migrations');
 
+const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
+
+/** Checksum of the content, whatever line endings git gave the file. `accepted` also covers databases migrated from a CRLF checkout. */
+export function migrationChecksum(text: string): { checksum: string; accepted: string[] } {
+  const lf = text.replace(/\r\n/g, '\n');
+  const checksum = sha256(lf);
+  return { checksum, accepted: [checksum, sha256(lf.replace(/\n/g, '\r\n'))] };
+}
+
 /** Versioned, checksummed, forward-only migrations (Ch1: versioned migrations). Runs as mindos_admin. */
 export async function runMigrations(adminUrl: string, log = console.log): Promise<void> {
   const client = new pg.Client({ connectionString: adminUrl });
@@ -19,10 +28,10 @@ export async function runMigrations(adminUrl: string, log = console.log): Promis
     );
     for (const file of files) {
       const sql = await readFile(path.join(MIGRATIONS_DIR, file), 'utf8');
-      const checksum = createHash('sha256').update(sql).digest('hex');
+      const { checksum, accepted } = migrationChecksum(sql);
       const prev = applied.get(file);
       if (prev) {
-        if (prev !== checksum) throw new Error(`Migration ${file} was modified after being applied. Write a new migration instead.`);
+        if (!accepted.includes(prev)) throw new Error(`Migration ${file} was modified after being applied. Write a new migration instead.`);
         continue;
       }
       await client.query('begin');
