@@ -39,7 +39,7 @@ const TABS: Record<Role, NavItem[]> = {
 };
 
 export function StaffShell() {
-  const { me, logout } = useSession();
+  const { me, logout, setChoosing } = useSession();
   const role = me?.activeMembership?.role;
   const clinic = me?.memberships.find((m) => m.id === me.activeMembership?.id)?.clinicName;
   const tabs = role ? TABS[role] : [];
@@ -55,7 +55,7 @@ export function StaffShell() {
     );
   }
   return (
-    <StaffFrame context={`${clinic ?? ''} · ${role ? roleLabel[role] : ''}`} items={tabs} current={tab} onLogout={logout} tools={<NotificationsBell />}
+    <StaffFrame context={`${clinic ?? ''} · ${role ? roleLabel[role] : ''}`} items={tabs} current={tab} onLogout={logout} onSwitch={() => setChoosing(true)} tools={<NotificationsBell />}
       onSelect={(k) => { setTab(k); setCaseId(null); }}>
         <div className="grid">
           {tab === 'dashboard' && <TherapistDashboard openCase={openCase} joinVoice={setVoiceId} />}

@@ -351,7 +351,8 @@ tr.alert-critical td { color: var(--danger); font-weight: 600; }
   .staff:not(.voice-only) .staff-side nav button { width: 100%; border-radius: var(--radius-sm); min-height: 46px; }
   /* Logout sits at the bottom of the sidebar. */
   .staff:not(.voice-only) .staff-logout { position: absolute; bottom: 16px; inset-inline: 12px; justify-content: flex-start; padding: 0 14px; border-radius: var(--radius-sm); }
-  .staff:not(.voice-only) .staff-side nav { padding-bottom: 72px; }
+  .staff:not(.voice-only) .staff-switch { bottom: 62px; }
+  .staff:not(.voice-only) .staff-side nav { padding-bottom: 118px; }
   .staff-main { padding: 28px 32px 48px; }
 }
 @media (max-width: 520px) { .staff-logout span { display: none; } .staff-main { padding: 16px 14px 40px; } }
