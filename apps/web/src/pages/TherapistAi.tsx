@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
-import { fetchBlob, request } from '../lib/api';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ApiError, fetchBinary, request } from '../lib/api';
+import { streamAudio } from '../lib/stream-audio';
 import { fmtDateTime } from '../lib/format';
 
 const consentName: Record<string, string> = {
@@ -218,23 +219,29 @@ export function ProgressAnalysis({ caseId, writable }: { caseId: string; writabl
   );
 }
 
-/** Listen to the session recording. The audio is fetched with the session token and kept only in memory. */
+/** Listen to the session recording. It plays while it downloads, is fetched with the session token and stays in memory. */
 function Playback({ recordingId }: { recordingId: string }) {
-  const [url, setUrl] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const audio = useRef<HTMLAudioElement>(null);
+  const stop = useRef<AbortController | null>(null);
+  const [state, setState] = useState<'idle' | 'loading' | 'ready'>('idle');
   const [error, setError] = useState('');
-  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+  useEffect(() => () => stop.current?.abort(), []);
   const load = async () => {
-    setBusy(true); setError('');
-    try { setUrl(URL.createObjectURL(await fetchBlob(`/recordings/${recordingId}/audio`))); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    const ctl = stop.current = new AbortController();
+    setState('loading'); setError('');
+    try { await streamAudio(await fetchBinary(`/recordings/${recordingId}/audio`, ctl.signal), audio.current!, ctl.signal); }
+    catch (e) {
+      if (ctl.signal.aborted) return;
+      ctl.abort(); setState('idle');
+      setError(e instanceof ApiError ? e.message : 'دریافت صدا قطع شد. دوباره تلاش کنید.');
+    }
   };
   return (
     <div className="ai-block">
-      {url
-        ? <audio controls autoPlay src={url} controlsList="nodownload" className="block">مرورگر شما پخش صدا را پشتیبانی نمی‌کند.</audio>
-        : <button className="secondary" disabled={busy} onClick={load}>{busy ? 'در حال آماده‌سازی…' : 'گوش دادن به صدای ضبط‌شده'}</button>}
+      <audio ref={audio} hidden={state !== 'ready'} controls autoPlay controlsList="nodownload" className="block" onLoadedMetadata={() => setState('ready')}>مرورگر شما پخش صدا را پشتیبانی نمی‌کند.</audio>
+      {state !== 'ready' && <button className="secondary" disabled={state === 'loading'} onClick={load}>{state === 'loading' ? 'در حال آماده‌سازی…' : 'گوش دادن به صدای ضبط‌شده'}</button>}
       <p className="small muted">هر بار گوش دادن در گزارش ممیزی ثبت می‌شود. فایل روی دستگاه ذخیره نمی‌شود.</p>
-      {error && <p className="error">{error}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
     </div>
   );
 }

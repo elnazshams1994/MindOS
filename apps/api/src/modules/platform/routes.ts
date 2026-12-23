@@ -5,7 +5,8 @@ import { requireAuth } from '../../lib/authz.ts';
 import { withTx } from '../../lib/db.ts';
 import { AppError, Errors } from '../../lib/errors.ts';
 import { ok, parse } from '../../lib/http.ts';
-import { normalizeIranMobile } from '../../lib/phone.ts';
+import { maskPhone, normalizeIranMobile } from '../../lib/phone.ts';
+import { mfaState, platformMfaRoutes, requirePlatformMfa } from './mfa.ts';
 
 /**
  * Platform staff (owner / support). They hold no clinic membership, so RLS gives them nothing;
@@ -25,7 +26,8 @@ function mapDbError(e: unknown): never {
 
 export async function platformRoutes(app: FastifyInstance) {
   const deps = app.deps;
-  const P = { preHandler: requireAuth() };
+  const P = { preHandler: requirePlatformMfa() };
+  await app.register(platformMfaRoutes);
   const tx = async <R>(req: FastifyRequest, fn: (c: pg.PoolClient) => Promise<R>) => {
     try {
       return await withTx(deps.pool, { userId: req.auth!.userId }, fn);
@@ -35,11 +37,12 @@ export async function platformRoutes(app: FastifyInstance) {
     }
   };
 
-  app.get('/platform/me', P, async (req) => tx(req, async (c) => {
+  // Works before the second factor: tells the panel which step comes next.
+  app.get('/platform/me', { preHandler: requireAuth() }, async (req) => tx(req, async (c) => {
     const r = await c.query<{ role: string }>(
       `select ps.role from platform_staff ps where ps.user_id = $1 and ps.status = 'active' and app.is_platform(null)`, [req.auth!.userId]);
     if (!r.rows[0]) throw Errors.forbidden();
-    return ok({ role: r.rows[0].role });
+    return ok({ role: r.rows[0].role, mfa: await mfaState(c, req.auth!.userId, req.auth!.sessionId) });
   }));
 
   app.get('/platform/tenants', P, async (req) => tx(req, async (c) => ok((await c.query(
@@ -115,6 +118,28 @@ export async function platformRoutes(app: FastifyInstance) {
       ['tenantId' in b ? b.tenantId : null, phone])).rows[0]!.n);
     return ok({ revoked: n });
   });
+
+  // ---- Platform staff (owner only) ----
+  app.get('/platform/staff', P, async (req) => tx(req, async (c) => ok((await c.query<{ phone: string }>(
+    `select id, phone, role, status, mfa, is_self as "isSelf", created_at as "createdAt" from app.platform_staff_list()`)).rows
+    .map((s) => ({ ...s, phone: maskPhone(s.phone) })))));
+
+  app.post('/platform/staff', P, async (req, reply) => {
+    const b = parse(z.object({ phone: z.string().min(10).max(16), role: z.enum(['platform_owner', 'platform_support']) }), req.body);
+    const phone = normalizeIranMobile(b.phone);
+    if (!phone) throw Errors.unprocessable('Invalid mobile number');
+    const id = await tx(req, async (c) => (await c.query<{ id: string }>(`select app.platform_staff_add($1, $2) as id`, [phone, b.role])).rows[0]!.id);
+    reply.code(201);
+    return ok({ id, role: b.role });
+  });
+
+  for (const [path, action] of [['revoke', 'revoke'], ['reset-mfa', 'reset_mfa']] as const) {
+    app.post(`/platform/staff/:id/${path}`, P, async (req) => {
+      const { id } = parse(z.object({ id: z.string().uuid() }), req.params);
+      await tx(req, (c) => c.query(`select app.platform_staff_change($1, $2)`, [id, action]));
+      return ok({ id });
+    });
+  }
 
   // ---- Support access ----
   app.get('/platform/support', P, async (req) => tx(req, async (c) => ok((await c.query(

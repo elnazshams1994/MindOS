@@ -43,6 +43,7 @@ export async function buildApp(deps: Deps, opts: { logger?: boolean } = {}): Pro
         }
       : false,
     bodyLimit: 64 * 1024,
+    trustProxy: deps.config.TRUST_PROXY ? deps.config.TRUST_PROXY.split(',').map((x) => x.trim()).filter(Boolean) : false,
     // Correlation ID: accept a well-formed incoming one, otherwise generate.
     genReqId: (req) => {
       const h = req.headers['x-correlation-id'];

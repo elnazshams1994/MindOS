@@ -12,7 +12,7 @@ const app = await buildApp(deps, { logger: true });
 const stopJobs = config.RUN_JOBS === 'inline'
   ? startJobs(deps, 15_000, (job, e) => app.log.error({ job, err: { type: (e as Error).name } }, 'job failed'))
   : async () => {};
-await app.listen({ host: '127.0.0.1', port: config.PORT });
+await app.listen({ host: config.HOST, port: config.PORT });
 
 const shutdown = async () => {
   await stopJobs();

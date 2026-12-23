@@ -13,7 +13,7 @@ interface Dashboard {
   activity: { sessions30d: number; sessionsPrev30d: number; newPatients30d: number; requests30d: number; activeCare: number };
   therapists: { id: string; name: string; status: string; visible: boolean; upcoming7d: number; completed30d: number; missed30d: number; activeCare: number }[];
   appointmentStatus30d: Record<string, number>;
-  alerts: { requestsWaiting: number; unpaid: number; invitesExpiring: number; notificationsFailed24h: number; aiFailed7d: number;
+  alerts: { refundsPending: number; requestsWaiting: number; unpaid: number; invitesExpiring: number; notificationsFailed24h: number; aiFailed7d: number;
     crisisUnacknowledged24h: number; pendingDeletion: number; pendingSupport: number };
   business: { paid30dRials: string | number; paid30dCount: number; failed30d: number; paidPrev30dRials: string | number; paymentMode: string };
   health: { notificationsPending: number; retentionLastRun: string | null; aiQueued: number; liveVoice: number;
@@ -43,6 +43,7 @@ export function ManagerDashboard({ go }: { go: (tab: string) => void }) {
     a.crisisUnacknowledged24h > 0 && { text: `${fa(a.crisisUnacknowledged24h)} هشدار بحران بیش از ۲۴ ساعت است که توسط درمانگر بررسی نشده.`, strong: true },
     a.requestsWaiting > 0 && { text: `${fa(a.requestsWaiting)} درخواست درمان بیش از ۴۸ ساعت در انتظار مانده است.` },
     a.unpaid > 0 && { text: `${fa(a.unpaid)} نوبت در انتظار پرداخت است.` },
+    a.refundsPending > 0 && { text: `${fa(a.refundsPending)} پرداخت منتظر تصمیم درباره‌ی بازپرداخت است.`, tab: 'refunds' },
     a.pendingSupport > 0 && { text: `${fa(a.pendingSupport)} درخواست دسترسی پشتیبانی منتظر تصمیم شماست.`, tab: 'privacy' },
     a.pendingDeletion > 0 && { text: `${fa(a.pendingDeletion)} درخواست حذف حساب مراجع منتظر تصمیم شماست.`, tab: 'privacy' },
     a.invitesExpiring > 0 && { text: `${fa(a.invitesExpiring)} دعوت‌نامه تا ۲۴ ساعت آینده منقضی می‌شود.`, tab: 'staff' },

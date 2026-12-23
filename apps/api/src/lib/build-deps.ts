@@ -1,7 +1,7 @@
 import type { Config } from './config.ts';
 import { TokenService } from './jwt.ts';
 import { DevOutboxSms } from '../modules/auth/sms.ts';
-import { MockGateway } from '../modules/payments/gateway.ts';
+import { MockGateway, ZarinpalGateway } from '../modules/payments/gateway.ts';
 import { FieldCrypto, LocalKeyProvider } from './field-crypto.ts';
 import { LocalObjectStore } from '../modules/voice/store.ts';
 import { assertInternalHost, buildEngines } from '../modules/ai/engines.ts';
@@ -32,7 +32,8 @@ export function buildDeps(config: Config, pool: pg.Pool): Deps {
     : undefined;
   return {
     config, pool, tokens: new TokenService(config.JWT_SECRET, config.accessTokenTtlSec), sms: new DevOutboxSms(),
-    gateway: new MockGateway(config.API_ORIGIN), fieldCrypto: new FieldCrypto(keyProvider),
+    gateway: config.PAYMENT_PROVIDER === 'zarinpal' ? new ZarinpalGateway({ sandbox: config.ZARINPAL_SANDBOX === 'on' }) : new MockGateway(config.API_ORIGIN),
+    fieldCrypto: new FieldCrypto(keyProvider),
     objectStore, scanner, push,
     ai: buildEngines(config),
   };
