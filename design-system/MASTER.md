@@ -76,7 +76,7 @@ Persian digits everywhere (`toLocaleString('fa-IR')`). Line length ≤ 70 charac
 Line icons, Lucide set, 24×24 viewBox, stroke 1.75, `currentColor`. **No emoji or Unicode glyphs as icons**. Direction-aware icons (chevrons, arrows) mirror in RTL.
 
 ## 7. Components
-- **Path line** (`components/PathLine.tsx`) — the signature. One line with the patient's real steps on it: sessions held, or what is left before the first one. Solid green up to now, dashed after. Only real data; never a score or a percentage of "progress". Used in the hero, the sign-in panel and (vertical) the therapy timeline.
+- **Path line** (`components/PathLine.tsx`) — the signature. One line with the patient's real steps on it: sessions held, or what is left before the first one. Solid navy up to now, dashed after. Only real data; never a score or a percentage of "progress". Used in the hero, the sign-in panel and (vertical) the therapy timeline.
 - **Hero** — pale navy; session day set large, one meta line, path line, at most two buttons.
 - **No illustrations** of scenery (sun, clouds, hills): tried and rejected by the owner as childish. Cheer comes from colour only.
 - **Therapist's note** — the latest approved takeaway as a quotation on palest navy.
@@ -86,7 +86,8 @@ Line icons, Lucide set, 24×24 viewBox, stroke 1.75, `currentColor`. **No emoji 
 - **Privacy line** — lock icon + "فقط شما و درمانگرتان می‌بینید", 14px muted, under therapy data.
 - **Navigation** — 5 items, icon + label, `aria-current="page"`. Mobile: bottom bar, 64px + safe area, navy pill behind the active icon. Desktop: white side rail with emergency numbers at the foot.
 - **Status chips** — text + icon, never colour only: «انجام شد» ✓, «در انتظار», «مهلت: ۳ روز».
-- **Timeline** — vertical line on the start side (right in RTL), dots in green.
+- **Date picker** — `components/DatePicker.tsx`, the only way to choose a day: Jalali month grid, Saturday first, opened from a field (`DatePicker`) or shown inline for booking (`MonthCalendar`). Never a native `type="date"` input, a list of days or day chips. Values stay `YYYY-MM-DD` Gregorian.
+- **Timeline** — vertical line on the start side (right in RTL), dots in navy.
 
 ## 8. Motion
 150–250ms ease-out on colour/opacity/transform only. No auto-playing or looping animation except connection/loading states. Everything off under `prefers-reduced-motion`.
