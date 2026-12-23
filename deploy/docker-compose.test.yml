@@ -1,0 +1,99 @@
+# Private test instance: SYNTHETIC DATA ONLY. Steps: docs/runbooks/test-server.md
+#
+# This is not staging. It runs in development mode (SMS goes to a file, the payment gateway is a mock, the field
+# encryption key is a local one), because staging needs an SMS adapter that does not exist yet.
+# By default it is reachable only through an SSH tunnel (127.0.0.1:8080). The "public" profile also serves it over HTTPS
+# on PUBLIC_IP, so that it can be tried on a phone: everyone who finds the address can then sign in as anyone.
+name: mindos-test
+
+x-app: &app
+  image: mindos-api:test
+  build: { context: .., dockerfile: deploy/api.Dockerfile, target: api }
+  init: true
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  # docker compose --profile public ...   HTTPS on the server's IP address, with a short-lived Let's Encrypt certificate.
+  public:
+    image: caddy:2-alpine
+    profiles: [public]
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment: { PUBLIC_IP: "${PUBLIC_IP:-}" }
+    volumes: ["./test/Caddyfile:/etc/caddy/Caddyfile:ro", "caddy:/data"]
+    networks: { edge: { ipv4_address: 172.30.20.12 } }
+
+  web:
+    image: mindos-web:test
+    build: { context: .., dockerfile: deploy/web.Dockerfile }
+    restart: unless-stopped
+    ports: ["127.0.0.1:8080:80"]
+    environment: { API_UPSTREAM: "172.30.20.11:4000" }
+    volumes: ["./web/nginx.test.conf.template:/etc/nginx/templates/default.conf.template:ro"]
+    depends_on: { api: { condition: service_healthy } }
+    networks: { edge: { ipv4_address: 172.30.20.10 } }
+
+  api:
+    <<: *app
+    restart: unless-stopped
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgres://mindos_app:${MINDOS_APP_PASSWORD:?}@postgres:5432/mindos
+      JWT_SECRET: ${JWT_SECRET:?}
+      OTP_PEPPER: ${OTP_PEPPER:?}
+      MINDOS_KEK: ${MINDOS_KEK:?}
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:8080}
+      HOST: 0.0.0.0
+      TRUST_PROXY: 172.30.20.10
+      RUN_JOBS: inline
+      SMS_PROVIDER: dev-outbox
+      DEV_FIXED_OTP: "000000" # every login code: synthetic data only
+      PAYMENT_PROVIDER: mock
+      AI_ENGINE: dev
+      MALWARE_SCANNER: clamd
+      CLAMD_HOST: clamav.internal
+    volumes: ["${DATA_DIR:?}:/app/.data"] # SMS outbox and encrypted files; must be writable by uid 1000
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    networks: { edge: { ipv4_address: 172.30.20.11 }, data: {} }
+
+  # Applies new migrations, then the synthetic clinic (the seed refuses to run in staging and production).
+  migrate:
+    <<: *app
+    restart: "no"
+    command: ["sh", "-c", "node --import tsx scripts/migrate.ts && node --import tsx scripts/seed.ts"]
+    healthcheck: { disable: true }
+    environment:
+      NODE_ENV: development
+      DATABASE_ADMIN_URL: postgres://mindos_admin:${MINDOS_ADMIN_PASSWORD:?}@postgres:5432/mindos
+    depends_on: { postgres: { condition: service_healthy } }
+    networks: [data]
+
+  postgres:
+    image: postgres:17-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+      MINDOS_ADMIN_PASSWORD: ${MINDOS_ADMIN_PASSWORD:?}
+      MINDOS_APP_PASSWORD: ${MINDOS_APP_PASSWORD:?}
+    volumes: [pgdata:/var/lib/postgresql/data, ./postgres/init.sh:/docker-entrypoint-initdb.d/10-mindos.sh:ro]
+    healthcheck: { test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "mindos"], interval: 5s, timeout: 3s, retries: 20 }
+    networks: [data]
+
+  clamav:
+    image: clamav/clamav:stable
+    restart: unless-stopped
+    volumes: [clamav:/var/lib/clamav]
+    networks: { updates: {}, data: { aliases: [clamav.internal] } }
+
+networks:
+  edge: { ipam: { config: [{ subnet: 172.30.20.0/24 }] } }
+  updates: {}
+  data: { internal: true }
+
+volumes: { pgdata: {}, clamav: {}, caddy: {} }

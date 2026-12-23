@@ -1,0 +1,15 @@
+# Test server only: HTTPS on a bare IP address. Let's Encrypt issues those only in its "shortlived" profile.
+{
+	default_sni {$PUBLIC_IP}
+}
+
+https://{$PUBLIC_IP} {
+	tls {
+		issuer acme {
+			dir https://acme-v02.api.letsencrypt.org/directory
+			profile shortlived
+		}
+	}
+	header X-Robots-Tag "noindex, nofollow"
+	reverse_proxy 172.30.20.10:80
+}

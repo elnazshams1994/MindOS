@@ -29,6 +29,17 @@ describe('OTP authentication', () => {
     expect(Object.keys(a.json().data)).toEqual(Object.keys(b.json().data));
   });
 
+  it('uses the fixed code only when a test instance sets one', async () => {
+    t.deps.config.DEV_FIXED_OTP = '000000';
+    try {
+      const phone = newPhone();
+      const id = (await requestOtp(phone)).json().data.challengeId;
+      expect(codeFrom(t.sms, phone)).toBe('000000');
+      expect((await verify(id, '111111')).statusCode).toBe(401);
+      expect((await verify(id, '000000')).statusCode).toBe(200);
+    } finally { delete t.deps.config.DEV_FIXED_OTP; }
+  });
+
   it('OTP is single-use', async () => {
     const phone = newPhone();
     const r = await requestOtp(phone);

@@ -41,6 +41,9 @@ Chosen by the owner: the palette of Here We Go Therapy (bungalowwebdesign.com, "
 
 **Owner's rule: the big card stays quiet, bright colour goes into small things.** Never put the loudest colour on the hero, and do not wash the small accents out. No large dark surfaces; flat colours, no gradients.
 
+### Landing page
+`landing.html` / `src/landing.css` use the same colours: pale navy hero and bands, navy buttons and path, lilac only for chips, the current step and the AI-draft outline. It shows the product's own screens; no illustrations or symbols there (the owner found drawings on that page childish).
+
 ### Symbols
 `components/Symbol.tsx` holds line symbols from psychology: a mind in profile, a tangle becoming one line, two speech bubbles (a tangle answered by a clear line), a seedling growing from a head, a workbook marked Ψ, a brain. Navy outline, lilac idea inside (`#B877BD`), a thin 2px line at every size, at most one per card, always decorative (`aria-hidden`). Not scenery, not furniture, not characters, not filled cartoons: the owner found those childish.
 
