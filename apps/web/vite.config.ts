@@ -36,6 +36,8 @@ export default defineConfig({
       },
     }),
   ],
+  // Two pages: the app (index.html) and the public landing page (landing.html).
+  build: { rolldownOptions: { input: ['index.html', 'landing.html'] } },
   server: {
     port: 5173,
     proxy: { '/api': { target: apiTarget, changeOrigin: false, ws: true } },

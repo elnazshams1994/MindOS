@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#dcebee" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="description" content="MindOS نوبت‌دهی، جلسه‌ی صوتی، تمرین‌ها و پرونده‌ی درمان کلینیک روان‌شناسی را در یک فضای امن و فارسی کنار هم می‌آورد." />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/landing.css" />
+    <title>MindOS | فضای امن درمان</title>
+  </head>
+  <body>
+    <a class="skip" href="#main">رفتن به متن اصلی</a>
+
+    <!-- Lucide icons (ISC licence), same set as src/components/Icon.tsx -->
+    <svg width="0" height="0" class="sprite" aria-hidden="true" focusable="false">
+      <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" /><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" /></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12" /></symbol>
+      <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><polyline points="9 22 9 12 15 12 15 22" /></symbol>
+      <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></symbol>
+      <symbol id="i-book" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" /><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" /></symbol>
+      <symbol id="i-message" viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" /></symbol>
+      <symbol id="i-user" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+      <symbol id="i-phone" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" /></symbol>
+    </svg>
+
+    <header class="top wrap">
+      <a class="logo" href="#main"><span class="mark"><svg class="i"><use href="#i-leaf" /></svg></span><bdi>MindOS</bdi></a>
+      <nav aria-label="بخش‌های صفحه">
+        <a href="#path">مسیر درمان</a>
+        <a href="#therapist">برای درمانگر</a>
+        <a href="#clinic">برای کلینیک</a>
+        <a href="#privacy">محرمانگی</a>
+      </nav>
+      <a class="btn quiet" href="/">ورود</a>
+    </header>
+
+    <main id="main">
+      <section class="hero">
+        <div class="wrap hero-in">
+          <div class="say">
+            <h1>فضای امن درمان، از اولین نوبت تا آخرین جلسه</h1>
+            <p class="lead">MindOS نوبت، جلسه‌ی صوتی، تمرین‌ها و پرونده‌ی درمان را برای کلینیک‌های روان‌شناسی یک‌جا نگه می‌دارد. هر کس فقط همان چیزی را می‌بیند که باید ببیند.</p>
+            <div class="acts"><a class="btn" href="/">ورود به <bdi>MindOS</bdi></a><a class="btn white" href="#path">دیدن مسیر درمان</a></div>
+          </div>
+
+          <div class="product">
+            <div class="panel" role="img" aria-label="نمونه‌ی برنامه‌ی امروز درمانگر با چهار جلسه">
+              <div class="panel-h"><b>برنامه‌ی امروز</b><span>سه‌شنبه ۱۵ دی</span></div>
+              <ul aria-hidden="true">
+                <li class="d"><time>۹:۰۰</time><span><b>سارا احمدی</b> جلسه‌ی ۸</span><em>انجام شد</em></li>
+                <li class="d"><time>۱۰:۳۰</time><span><b>امیر کاظمی</b> جلسه‌ی ۳</span><em>انجام شد</em></li>
+                <li class="n"><time>۱۷:۰۰</time><span><b>مریم صادقی</b> جلسه‌ی ۷</span><em>جلسه‌ی بعدی</em></li>
+                <li class=""><time>۱۸:۳۰</time><span><b>نیما رستمی</b> جلسه‌ی اول</span><em>فرم‌ها کامل است</em></li>
+              </ul>
+              <p aria-hidden="true">۱ خلاصه در انتظار بازبینی شما</p>
+            </div>
+          <p class="cap">نمای نمونه با داده‌ی ساختگی</p>
+          <figure class="phone" role="img" aria-label="نمونه‌ی صفحه‌ی خانه‌ی مراجع: جلسه‌ی بعدی سه‌شنبه ۱۵ دی ساعت ۱۷، یادداشت درمانگر و یک تمرین">
+            <div class="screen" aria-hidden="true">
+              <p class="hello">سلام مریم</p>
+              <div class="next">
+                <span>جلسه‌ی بعدی شما</span>
+                <b>سه‌شنبه ۱۵ دی</b>
+                <span>ساعت ۱۷:۰۰، جلسه‌ی صوتی</span>
+                <span class="steps"><u></u><u></u><u class="now"></u><u class="next-s"></u></span>
+                <i class="fake">ورود به اتاق جلسه</i>
+              </div>
+              <div class="note"><p>این هفته به لحظه‌هایی که آرام‌تر بودید توجه کنید.</p><span>یادداشت درمانگر</span></div>
+              <div class="task"><b>تمرین تنفس</b><span>مهلت: ۳ روز</span></div>
+              <p class="priv"><svg class="i"><use href="#i-lock" /></svg>فقط شما و درمانگرتان می‌بینید</p>
+              <div class="tabs"><span class="on"><svg class="i"><use href="#i-home" /></svg>خانه</span><span><svg class="i"><use href="#i-calendar" /></svg>جلسات</span><span><svg class="i"><use href="#i-book" /></svg>حافظه</span><span><svg class="i"><use href="#i-message" /></svg>پیام‌ها</span><span><svg class="i"><use href="#i-user" /></svg>پروفایل</span></div>
+            </div>
+          </figure>
+          </div>
+        </div>
+      </section>
+
+      <section id="path" class="band white">
+        <div class="wrap">
+          <h2>مراجع همیشه می‌داند قدم بعدی چیست</h2>
+          <p class="lead">هر صفحه یک کار اصلی دارد و زبانش آرام است. مسیر از رزرو نوبت شروع می‌شود و بین جلسه‌ها قطع نمی‌شود.</p>
+          <div class="journey">
+            <ol>
+              <li><h3>رزرو نوبت</h3><p>انتخاب درمانگر و ساعت، پرداخت آنلاین، و لیست انتظار وقتی ساعت دلخواه پر است.</p></li>
+              <li><h3>آماده شدن</h3><p>فرم‌های پیش از جلسه را مراجع با حوصله پر می‌کند و درمانگر پیش از دیدار می‌خواند.</p></li>
+              <li><h3>جلسه</h3><p>گفت‌وگوی صوتی در خود مرورگر، فقط بین دو طرف و فقط در زمان نوبت.</p></li>
+              <li><h3>بین دو جلسه</h3><p>تمرین‌ها، پیام به درمانگر، نمودار پیشرفت و یادداشت‌هایی که فقط خود مراجع می‌بیند.</p></li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <section id="therapist" class="band">
+        <div class="wrap split">
+          <div>
+            <h2>درمانگر وقتش را صرف مراجع می‌کند، نه پرونده</h2>
+            <p class="lead">برنامه‌ی امروز، پرونده، هدف‌ها و تمرین‌های هر مراجع کنار هم‌اند. اگر کلینیک بخواهد، هوش مصنوعی از جلسه پیش‌نویس خلاصه می‌سازد و درمانگر آن را تأیید، ویرایش یا رد می‌کند.</p>
+            <ul class="ticks">
+              <li><svg class="i"><use href="#i-check" /></svg>هیچ خلاصه‌ای بدون تأیید درمانگر وارد پرونده نمی‌شود.</li>
+              <li><svg class="i"><use href="#i-check" /></svg>پردازش روی سرورهای خود MindOS است و داده‌ی بالینی به سرویس بیرونی نمی‌رود.</li>
+              <li><svg class="i"><use href="#i-check" /></svg>پیام‌های نگران‌کننده جدا از صف عادی به درمانگر هشدار داده می‌شوند.</li>
+            </ul>
+          </div>
+          <figure class="desk">
+            <div class="sheet">
+              <div class="sheet-h"><b>خلاصه‌ی جلسه‌ی ۶</b><span>در انتظار بازبینی</span></div>
+              <div class="draft">
+                <b>پیش‌نویس هوش مصنوعی</b>
+                <p>مراجع از بهتر شدن خواب در دو هفته‌ی گذشته گفت. تمرین تنفس را چهار شب انجام داده و شب‌های پیش از کار هنوز سخت‌تر است.</p>
+              </div>
+              <div class="mine"><b>یادداشت درمانگر</b><p>جلسه‌ی بعد: مرور موقعیت‌های کاری و تنظیم تمرین.</p></div>
+              <div class="row" aria-hidden="true"><i class="fake">تأیید خلاصه</i><i class="fake soft">ویرایش</i><i class="fake soft">رد</i></div>
+            </div>
+            <figcaption>نمای نمونه با داده‌ی ساختگی</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section id="clinic" class="band calm">
+        <div class="wrap split flip">
+          <div>
+            <h2>کلینیک منظم می‌ماند، پرونده‌ها بسته</h2>
+            <p class="lead">پذیرش و مدیر همه‌ی کارهای روزانه را انجام می‌دهند، بدون آنکه متن هیچ جلسه‌ای را ببینند.</p>
+            <dl>
+              <div><dt>تقویم بدون تداخل</dt><dd>دو نفر نمی‌توانند هم‌زمان یک ساعت را بگیرند.</dd></div>
+              <div><dt>پرداخت به درگاه خود کلینیک</dt><dd>پول مستقیم به کلینیک می‌رسد و بازپرداخت هم پیگیری می‌شود.</dd></div>
+              <div><dt>گزارش ماه شمسی</dt><dd>آمار تجمیعی با خروجی Excel و PDF.</dd></div>
+              <div><dt>سیاست لغو روشن</dt><dd>مهلت لغو را کلینیک تعیین می‌کند و مراجع پیش از لغو آن را می‌بیند.</dd></div>
+            </dl>
+          </div>
+          <figure class="desk">
+            <div class="sheet week" role="img" aria-label="نمونه‌ی تقویم هفتگی کلینیک با نوبت‌های چند درمانگر">
+              <div class="day"><b>شنبه</b><span class="s2">۹:۰۰<em>دکتر راد</em></span><span class="s1 g">۱۱:۰۰<em>خانم نوری</em></span></div>
+              <div class="day"><b>یکشنبه</b><span class="s1 off">آزاد</span><span class="s2 g">۱۰:۰۰<em>خانم نوری</em></span></div>
+              <div class="day"><b>دوشنبه</b><span class="s1">۹:۰۰<em>دکتر راد</em></span><span class="s1">۱۰:۰۰<em>دکتر راد</em></span><span class="s1 off">آزاد</span></div>
+              <div class="day"><b>سه‌شنبه</b><span class="s1 g">۹:۰۰<em>خانم نوری</em></span><span class="s2">۱۰:۰۰<em>دکتر راد</em></span></div>
+            </div>
+            <figcaption>نمای نمونه با داده‌ی ساختگی</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section id="privacy" class="band white">
+        <div class="wrap">
+          <h2>چه کسی چه چیزی را می‌بیند</h2>
+          <p class="lead">این جدول را نرم‌افزار اجرا می‌کند، نه قول و قرار. متن‌های درمانی رمزنگاری‌شده نگهداری می‌شوند و هر دسترسی به پرونده ثبت می‌شود.</p>
+          <table>
+            <thead><tr><td></td><th scope="col">مراجع</th><th scope="col">درمانگر</th><th scope="col">پذیرش</th><th scope="col">مدیر</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">زمان نوبت</th><td class="y">می‌بیند</td><td class="y">می‌بیند</td><td class="y">می‌بیند</td><td class="y">می‌بیند</td></tr>
+              <tr><th scope="row">فرم‌های پیش از جلسه</th><td class="y">می‌بیند</td><td class="y">می‌بیند</td><td>نه</td><td>نه</td></tr>
+              <tr><th scope="row">پیام‌های درمانی</th><td class="y">می‌بیند</td><td class="y">می‌بیند</td><td>نه</td><td>نه</td></tr>
+              <tr><th scope="row">یادداشت بالینی</th><td>نه</td><td class="y">می‌بیند</td><td>نه</td><td>نه</td></tr>
+              <tr><th scope="row">یادداشت شخصی مراجع</th><td class="y">می‌بیند</td><td>نه</td><td>نه</td><td>نه</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="faq" class="band">
+        <div class="wrap split top-align">
+          <h2>پرسش‌های پرتکرار</h2>
+          <div class="faq">
+            <details open><summary>باید چیزی نصب کنم؟<svg class="i"><use href="#i-plus" /></svg></summary><p>نه. MindOS در مرورگر گوشی و کامپیوتر کار می‌کند. اگر بخواهید می‌توانید آن را به صفحه‌ی اصلی گوشی اضافه کنید.</p></details>
+            <details><summary>چطور وارد می‌شوم؟<svg class="i"><use href="#i-plus" /></svg></summary><p>با شماره موبایل و کد یک‌بارمصرفی که پیامک می‌شود. درمانگر و کارکنان کلینیک با دعوت‌نامه اضافه می‌شوند.</p></details>
+            <details><summary>جلسه‌ها ضبط می‌شوند؟<svg class="i"><use href="#i-plus" /></svg></summary><p>به‌صورت پیش‌فرض نه. ضبط فقط وقتی ممکن است که برای کلینیک فعال شده باشد، مراجع رضایت داده باشد و در همان جلسه هم بپذیرد.</p></details>
+            <details><summary>اگر نخواهم هوش مصنوعی در کار باشد چه؟<svg class="i"><use href="#i-plus" /></svg></summary><p>همه‌چیز بدون آن هم کامل کار می‌کند. این بخش از ابتدا خاموش است و بدون رضایت مراجع روی جلسه‌ی او اجرا نمی‌شود.</p></details>
+          </div>
+        </div>
+      </section>
+
+      <section class="end">
+        <div class="wrap">
+          <h2>قدم بعدی، یک شماره موبایل است</h2>
+          <a class="btn" href="/">ورود به <bdi>MindOS</bdi></a>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <p class="logo"><span class="mark"><svg class="i"><use href="#i-leaf" /></svg></span><bdi>MindOS</bdi></p>
+        <p class="sos"><svg class="i"><use href="#i-phone" /></svg><span>MindOS خدمات اورژانسی نیست. در شرایط اضطراری با اورژانس اجتماعی <a href="tel:123">۱۲۳</a>، اورژانس <a href="tel:115">۱۱۵</a> یا صدای مشاور <a href="tel:1480">۱۴۸۰</a> تماس بگیرید.</span></p>
+      </div>
+    </footer>
+  </body>
+</html>
