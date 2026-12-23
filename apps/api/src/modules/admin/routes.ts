@@ -50,13 +50,15 @@ const REPORTS = {
   // Payments by month (Rials). SQL groups by clinic-local day; months are built in code (Jalali or Gregorian).
   payments: {
     title: 'گزارش پرداخت‌ها',
-    columns: [['month', 'ماه'], ['paidCount', 'تعداد موفق'], ['paidRials', 'مبلغ موفق (ریال)'], ['failedCount', 'ناموفق'], ['cancelledCount', 'لغوشده']] as const,
+    columns: [['month', 'ماه'], ['paidCount', 'تعداد موفق'], ['paidRials', 'مبلغ موفق (ریال)'], ['failedCount', 'ناموفق'], ['cancelledCount', 'لغوشده'], ['refundedCount', 'بازگشت وجه'], ['refundedRials', 'مبلغ بازگشتی (ریال)']] as const,
     monthly: true,
     sql: `select to_char(p.created_at at time zone 'Asia/Tehran', 'YYYY-MM-DD') as day,
                  count(*) filter (where p.status = 'paid')::int as "paidCount",
                  coalesce(sum(p.amount_rials) filter (where p.status = 'paid'), 0)::bigint as "paidRials",
                  count(*) filter (where p.status = 'failed')::int as "failedCount",
-                 count(*) filter (where p.status = 'cancelled')::int as "cancelledCount"
+                 count(*) filter (where p.status = 'cancelled')::int as "cancelledCount",
+                 count(*) filter (where p.status = 'refunded')::int as "refundedCount",
+                 coalesce(sum(p.amount_rials) filter (where p.status = 'refunded'), 0)::bigint as "refundedRials"
             from payments p
            where p.tenant_id = $1 and (p.created_at at time zone 'Asia/Tehran')::date between $2::date and $3::date
            group by 1`,
@@ -157,6 +159,8 @@ export async function adminRoutes(app: FastifyInstance) {
       `select (select count(*) from therapy_requests where tenant_id = $1 and status in ('submitted','under_review') and created_at < now() - interval '48 hours')::int as "requestsWaiting",
               (select count(*) from appointments where tenant_id = $1 and payment_status = 'pending' and status not in ('cancelled'))::int as "unpaid",
               (select count(*) from invitations where tenant_id = $1 and status = 'pending' and expires_at < now() + interval '24 hours')::int as "invitesExpiring",
+              (select count(*) from payments p join appointments a on a.id = p.appointment_id where p.tenant_id = $1 and p.status = 'paid'
+                  and p.refund_decision is null and (a.status = 'cancelled' or p.duplicate))::int as "refundsPending",
               (select count(*) from notifications where tenant_id = $1 and status = 'failed' and created_at > now() - interval '24 hours')::int as "notificationsFailed24h"`, [T]);
     const ops = (await c.query<{ j: Record<string, number> }>(`select app.clinic_ops_counts() as j`)).rows[0]!.j;
     const business = await c.query(

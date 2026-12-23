@@ -3,18 +3,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withJobLock } from '../src/jobs/lock.ts';
 import { jobs, runJobOnce } from '../src/jobs/runner.ts';
 import { monthKey, monthKeys } from '../src/lib/jalali.ts';
-import { api, loginAs, login, makeApp, MANAGER_A, newPatient, newPhone, type Session, type TestCtx } from './helpers.ts';
+import { api, loginAs, login, makeApp, MANAGER_A, newPatient, newPlatformUser, newPhone, type Session, type TestCtx } from './helpers.ts';
 
 let t: TestCtx;
 beforeAll(async () => { t = await makeApp({ otpMaxPerWindow: 1000 }); });
 afterAll(async () => { await t.close(); });
 
-async function platformOwner(): Promise<Session> {
-  const phone = newPhone();
-  await t.admin.query(`insert into users (phone_e164) values ($1)`, [phone]);
-  await t.admin.query(`insert into platform_staff (user_id, role) select id, 'platform_owner' from users where phone_e164 = $1`, [phone]);
-  return login(t, phone);
-}
+const platformOwner = (): Promise<Session> => newPlatformUser(t);
 
 describe('Jalali months', () => {
   it('maps days to Jalali months across Nowruz and year ends', () => {

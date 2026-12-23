@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Icon, type IconName } from '../components/Icon';
+import { NotificationsBell } from '../components/Notifications';
 import { PathLine, type PathStep } from '../components/PathLine';
 import { SlotPicker } from '../components/SlotPicker';
 import { Symbol } from '../components/Symbol';
@@ -79,6 +80,7 @@ export function PatientHome({ overview }: { overview: PatientOverview | null }) 
     <section>
       <header className="p-top">
         <p className="p-hello">{sub}<b>{greeting}</b></p>
+        <NotificationsBell />
         <span className="p-mark" aria-hidden="true"><Icon name="leaf" size={26} /></span>
       </header>
       {overview.stage === 'new' && <NewHome overview={overview} />}
@@ -536,7 +538,7 @@ export function TherapyRequestWizard() {
       {step === 3 && chosen && (
         <>
           <h2>زمان جلسه اول با {chosen.displayName}</h2>
-          <SlotPicker therapistId={chosen.membershipId}
+          <SlotPicker waitlist therapistId={chosen.membershipId}
             modes={mode === 'any' ? chosen.sessionModes : [mode]} onPick={pick} busy={busy} />
           <button className="link" onClick={() => setChosen(null)}>انتخاب درمانگر دیگر</button>
         </>
@@ -568,6 +570,9 @@ export function PatientAppointments() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const payment = new URLSearchParams(location.search).get('payment');
+  const [waiting, setWaiting] = useState<{ id: string; status: string; therapistName: string | null }[]>([]);
+  const loadWaiting = () => request<typeof waiting>('GET', '/waitlist/mine').then(setWaiting).catch(() => {});
+  useEffect(() => { loadWaiting(); }, [booking]);
 
   useEffect(() => { request<Care[]>('GET', '/care-relationships/mine').then(setCare).catch(() => {}); }, []);
 
@@ -608,6 +613,7 @@ export function PatientAppointments() {
     <section>
       <h2>نوبت‌ها</h2>
       {payment === 'ok' && <p className="ok">پرداخت با موفقیت انجام شد.</p>}
+      {payment === 'pending' && <p className="note" role="status">درگاه هنوز نتیجه‌ی پرداخت را اعلام نکرده است. دوباره پرداخت نکنید؛ تا چند دقیقه‌ی دیگر خودکار بررسی می‌شود.</p>}
       {payment === 'failed' && <p className="error">پرداخت انجام نشد. در صورت کسر وجه، مبلغ توسط درگاه بازگردانده می‌شود.</p>}
       {error && <p className="error" role="alert">{error}</p>}
 
@@ -621,13 +627,20 @@ export function PatientAppointments() {
       ) : booking ? (
         <div className="card">
           <h3>نوبت جدید با {booking.therapistName}</h3>
-          <SlotPicker therapistId={booking.therapistMembershipId} modes={['in_person', 'online']} onPick={book} busy={busy} />
+          <SlotPicker waitlist therapistId={booking.therapistMembershipId} modes={['in_person', 'online']} onPick={book} busy={busy} />
           <button className="link" onClick={() => setBooking(null)}>انصراف</button>
         </div>
       ) : activeCare.map((c) => (
         <button key={c.id} className="secondary block" onClick={() => setBooking(c)}>رزرو نوبت با {c.therapistName}</button>
       ))}
       {care.length === 0 && <button className="secondary block" onClick={() => navigate('/request')}>شروع درمان و انتخاب درمانگر</button>}
+
+      {waiting.map((w) => (
+        <div key={w.id} className="card row between">
+          <span>{w.status === 'notified' ? <>برای {w.therapistName} نوبتی خالی شد؛ می‌توانید رزرو کنید.</> : <>در لیست انتظار {w.therapistName} هستید.</>}</span>
+          <button className="link" disabled={busy} onClick={() => act(async () => { await request('POST', `/waitlist/${w.id}/cancel`); await loadWaiting(); })}>خروج از لیست</button>
+        </div>
+      ))}
 
       <h3 className="mt">پیش رو</h3>
       {upcoming.length === 0 && <p className="muted">نوبتی ندارید.</p>}

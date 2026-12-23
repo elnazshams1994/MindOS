@@ -196,6 +196,22 @@ function SessionSummary({ caseId, s, run, writable }: { caseId: string; s: CaseD
   );
 }
 
+/** Earlier versions of a note (append-only). Loaded on request, because every look is audited. */
+function NoteHistory({ caseId, noteId }: { caseId: string; noteId: string }) {
+  const [list, setList] = useState<{ version: number; createdAt: string; body: string }[] | null>(null);
+  const [error, setError] = useState('');
+  if (!list) return <>
+    <button className="link" onClick={() => request<{ version: number; createdAt: string; body: string }[]>('GET', `/cases/${caseId}/notes/${noteId}/versions`).then(setList).catch((e) => setError(e.message))}>نسخه‌های قبلی</button>
+    {error && <span className="error small" role="alert">{error}</span>}
+  </>;
+  return (
+    <div className="card soft">
+      <div className="row between"><strong>نسخه‌های قبلی</strong><button className="link" onClick={() => setList(null)}>بستن</button></div>
+      {list.slice(1).map((v) => <div key={v.version}><p className="small muted">نسخه {fa(v.version)} · {fmtDateTime(v.createdAt)}</p><p className="pre">{v.body}</p></div>)}
+    </div>
+  );
+}
+
 function Notes({ d, run, writable }: { d: CaseData; run: Run; writable: boolean }) {
   const [draft, setDraft] = useState('');
   const [editing, setEditing] = useState<{ id: string; body: string; version: number } | null>(null);
@@ -210,7 +226,7 @@ function Notes({ d, run, writable }: { d: CaseData; run: Run; writable: boolean 
       )}
       {d.notes.map((n) => (
         <article key={n.id} className="card">
-          <p className="small muted">{fmtDateTime(n.updatedAt)} · نسخه {n.version}</p>
+          <p className="small muted">{fmtDateTime(n.updatedAt)} · نسخه {fa(n.version)}</p>
           {editing?.id === n.id ? (
             <>
               <textarea rows={5} value={editing.body} onChange={(e) => setEditing({ ...editing, body: e.target.value })} />
@@ -223,6 +239,7 @@ function Notes({ d, run, writable }: { d: CaseData; run: Run; writable: boolean 
             <>
               <p className="pre">{n.body}</p>
               {writable && <button className="link" onClick={() => setEditing({ id: n.id, body: n.body, version: n.version })}>ویرایش</button>}
+              {n.version > 1 && <NoteHistory key={n.version} caseId={d.id} noteId={n.id} />}
             </>
           )}
         </article>

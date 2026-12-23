@@ -8,3 +8,5 @@ coverage/
 *.log
 *.mbk
 release-gate-report.md
+deploy/tls/
+deploy/backups/

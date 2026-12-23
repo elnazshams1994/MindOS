@@ -250,7 +250,7 @@ button.primary { box-shadow: 0 1px 0 rgb(59 80 109 / .18); }
 .auth-foot .p-privacy { margin: 0; }
 .auth .badge { background: var(--surface); }
 .auth .list-button { background: var(--soft); }
-.auth-form > button.primary { display: block; width: 100%; min-height: 52px; margin-top: 16px; }
+.auth-form > button.primary, .auth-form form > button.primary { display: block; width: 100%; min-height: 52px; margin-top: 16px; }
 .auth-form > button.link { display: block; margin: 8px auto 0; }
 @media (min-width: 1000px) {
   .auth { grid-template: 1fr / minmax(400px, 5fr) 7fr; }
@@ -318,3 +318,14 @@ button.primary { box-shadow: 0 1px 0 rgb(59 80 109 / .18); }
   .home-hero > .hero-date, .home-hero > .hero-meta { padding-left: 180px; }
   .auth-side > .symbol { position: static; width: 208px; height: 208px; align-self: center; }
 }
+
+/* ---- Phase 11 parts in this look: bell, week calendar, second factor ------- */
+.bell-button { color: var(--ink); }
+.bell-count { background: var(--primary); }
+.bell-panel { box-shadow: 0 8px 28px rgb(59 80 109 / .16); }
+@media (min-width: 1000px) { .p-top .bell { position: relative; } }
+.page-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.week-day.today .week-col { background-color: var(--gentle-50); }
+.week-item { background: var(--accent-50); }
+.week-item.pending_confirmation { background: var(--sky-50); border-color: var(--care); }
+.auth-form a { color: var(--primary-strong); display: inline-flex; align-items: center; min-height: 44px; }

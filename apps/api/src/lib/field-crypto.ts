@@ -133,6 +133,16 @@ export class FieldCrypto {
     return Buffer.concat([d.update(blob.subarray(45)), d.final()]);
   }
 
+  /** Small secrets that belong to a person, not a clinic (platform second factor): wrapped by the KEK, bound to the owner. */
+  async wrapSecret(ownerId: string, secret: Buffer): Promise<Buffer> {
+    return this.provider.wrap(Buffer.concat([uuidToBuf(ownerId), secret]));
+  }
+  async unwrapSecret(ownerId: string, wrapped: Buffer): Promise<Buffer> {
+    const b = await this.provider.unwrap(wrapped);
+    if (!b.subarray(0, 16).equals(uuidToBuf(ownerId))) throw new Error('Secret belongs to another owner');
+    return b.subarray(16);
+  }
+
   /** Retire the tenant's active key; the next write creates a new one. */
   async rotate(c: pg.PoolClient, tenantId: string): Promise<void> {
     await c.query(`update encryption_keys set status = 'retired', retired_at = now() where tenant_id = $1 and status = 'active'`, [tenantId]);

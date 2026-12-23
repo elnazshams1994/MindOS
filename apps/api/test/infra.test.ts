@@ -12,18 +12,13 @@ import { VaultTransitKeyProvider } from '../src/lib/vault.ts';
 import { S3ObjectStore, sigV4 } from '../src/modules/voice/s3-store.ts';
 import { backupTenant, readTenantBackup } from '../scripts/backup-lib.ts';
 import { restoreTest } from '../scripts/restore-test.ts';
-import { activeCare, api, login, loginAs, makeApp, MANAGER_A, MANAGER_B, newPatient, newPhone, setupTherapist, type Session, type TestCtx } from './helpers.ts';
+import { activeCare, api, login, loginAs, makeApp, MANAGER_A, MANAGER_B, newPatient, newPlatformUser, newPhone, setupTherapist, type Session, type TestCtx } from './helpers.ts';
 
 let t: TestCtx;
 beforeAll(async () => { t = await makeApp({ otpMaxPerWindow: 1000 }); });
 afterAll(async () => { await t.close(); });
 
-async function platformUser(role: 'platform_owner' | 'platform_support'): Promise<Session> {
-  const phone = newPhone();
-  await t.admin.query(`insert into users (phone_e164) values ($1)`, [phone]);
-  await t.admin.query(`insert into platform_staff (user_id, role) select id, $2 from users where phone_e164 = $1`, [phone, role]);
-  return login(t, phone);
-}
+const platformUser = (role: 'platform_owner' | 'platform_support'): Promise<Session> => newPlatformUser(t, role);
 function listen(handler: Parameters<typeof createServer>[1]): Promise<{ server: Server; url: string }> {
   const server = createServer(handler);
   return new Promise((r) => server.listen(0, '127.0.0.1', () => r({ server, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}` })));

@@ -1,0 +1,4 @@
+# These files run inside Linux containers: CRLF would break them.
+deploy/** text eol=lf
+# Applied migrations are checksummed.
+apps/api/migrations/*.sql text eol=lf

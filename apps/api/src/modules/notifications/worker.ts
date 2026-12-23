@@ -3,16 +3,19 @@ import { faDateTime } from '../../lib/time.ts';
 import type { Deps } from '../../lib/types.ts';
 import { lockAppointment, transition } from '../scheduling/core.ts';
 import { GRACE_MINUTES } from '../voice/authorize.ts';
+import { runSettlementTick } from '../payments/settle.ts';
 import { runPushTick } from '../push/deliver.ts';
 
 /**
  * Notifications job (scheduled by src/jobs/runner.ts; one instance at a time):
- *  - expire unpaid appointment holds
+ *  - re-verify payments whose gateway callback was lost, then expire unpaid appointment holds
  *  - send due SMS notifications, only with the patient's reminders consent, never with clinical content
  */
 export async function runWorkerTick(deps: Deps): Promise<{ expired: number; sent: number; skipped: number }> {
   let expired = 0, sent = 0, skipped = 0;
 
+  // Before expiring holds, so a payment made just in time still confirms the appointment.
+  await runSettlementTick(deps);
   const due = await deps.pool.query<{ id: string; tenant_id: string }>(`select * from app.expire_unpaid_appointments()`);
   for (const d of due.rows) {
     await withTx(deps.pool, { tenantId: d.tenant_id }, async (c) => {
