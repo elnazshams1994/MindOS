@@ -29,6 +29,11 @@ Open since earlier phases: no real payment gateway, no handling of lost callback
 ### Screens for existing features
 Week calendar with rescheduling for the desk, therapist days off, waitlist, clinical-note versions, in-app notifications, refunds, platform staff.
 
+### Playback while downloading
+- The therapist hears a recording as soon as its first part arrives (Media Source Extensions, WebM/Opus). The request still carries the session token and every play is still audited.
+- When the browser's audio buffer is full, the player moves to the complete file at the same position once it has arrived. Until then playback can pause.
+- Browsers or formats without support (Safari's MP4 recordings) wait for the complete file, as before.
+
 ### Deployment
 - `deploy/`: container images, nginx (TLS, CSP, WebSocket proxy) and a single-server compose file. Only nginx publishes ports; the data network has no route outside.
 - `tsx` is now a runtime dependency: the server runs the TypeScript sources directly, with no separate build step to drift from the tests.
@@ -38,4 +43,4 @@ Week calendar with rescheduling for the desk, therapist days off, waitlist, clin
 - **SMS provider adapter.** Staging and production refuse to start without one.
 - The Zarinpal adapter was tested against a local stand-in, not against Zarinpal itself.
 - The container files have not been built or started: Docker was not available. The production dependency set was run directly.
-- Playback still downloads the whole recording first; the report cache is per process; voice signalling needs a single API instance (all from earlier ADRs).
+- The report cache is per process; voice signalling needs a single API instance (all from earlier ADRs).

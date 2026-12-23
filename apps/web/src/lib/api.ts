@@ -79,17 +79,19 @@ export async function request<T>(
   return json.data as T;
 }
 
-/** Authenticated binary fetch (audio playback, attachments). The bytes stay in memory: never in the service-worker cache. */
-export async function fetchBlob(path: string): Promise<Blob> {
-  const go = () => fetch('/api/v1' + path, { headers: accessToken ? { authorization: `Bearer ${accessToken}` } : {}, credentials: 'same-origin', cache: 'no-store' });
+/** Authenticated binary response (audio playback, attachments). The bytes stay in memory: never in the service-worker cache. */
+export async function fetchBinary(path: string, signal?: AbortSignal): Promise<Response> {
+  const go = () => fetch('/api/v1' + path, { signal, headers: accessToken ? { authorization: `Bearer ${accessToken}` } : {}, credentials: 'same-origin', cache: 'no-store' });
   let r = await go();
   if (r.status === 401 && accessToken !== null && (await tryRefresh())) r = await go();
   if (!r.ok) {
     const json = await r.json().catch(() => ({}));
     throw new ApiError(r.status, json?.error?.code ?? 'UNKNOWN', messageFor(json?.error?.code, r.status));
   }
-  return r.blob();
+  return r;
 }
+
+export const fetchBlob = async (path: string): Promise<Blob> => (await fetchBinary(path)).blob();
 
 /** Authenticated file download (XLSX report, personal data export). The file never touches storage on the server. */
 export async function download(path: string, fallbackName: string): Promise<void> {
