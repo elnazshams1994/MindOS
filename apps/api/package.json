@@ -10,6 +10,7 @@
     "db:dev": "tsx scripts/dev-db.ts",
     "db:migrate": "tsx --env-file=.env scripts/migrate.ts",
     "db:seed": "tsx --env-file=.env scripts/seed.ts",
+    "db:demo": "tsx --env-file=.env scripts/demo-data.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
