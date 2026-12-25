@@ -1,3 +1,4 @@
+import { DataTable } from '../components/DataTable';
 import { useCallback, useEffect, useState } from 'react';
 import { request } from '../lib/api';
 import { fmtDateTime, fmtToman } from '../lib/format';
@@ -65,14 +66,14 @@ export function Refunds() {
       {done.length > 0 && (
         <section className="card span2">
           <h3>ثبت‌شده‌ها</h3>
-          <table>
+          <DataTable>
             <thead><tr>{head}<th>نتیجه</th></tr></thead>
             <tbody>{done.map((r) => (
               <tr key={r.id}>{cells(r)}
                 <td>{r.decision === 'refunded' ? 'برگردانده شد' : 'بازگشت ندارد'}{r.refundRef && <> · <span dir="ltr">{r.refundRef}</span></>}<br /><span className="small muted">{fmtDateTime(r.decidedAt!)}</span></td>
               </tr>
             ))}</tbody>
-          </table>
+          </DataTable>
         </section>
       )}
     </>

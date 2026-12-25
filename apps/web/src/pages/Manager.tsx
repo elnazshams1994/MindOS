@@ -1,3 +1,4 @@
+import { DataTable } from '../components/DataTable';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { download, request, toPersianDigits as fa } from '../lib/api';
 import { DatePicker } from '../components/DatePicker';
@@ -99,7 +100,7 @@ export function ManagerDashboard({ go }: { go: (tab: string) => void }) {
       <section className="card span2">
         <div className="row between"><h3>درمانگران</h3><button className="link" onClick={() => go('therapists')}>مدیریت درمانگران</button></div>
         {d.therapists.length === 0 ? <p className="muted small">هنوز درمانگری اضافه نشده است.</p> : (
-          <table>
+          <DataTable>
             <thead><tr><th>نام</th><th>وضعیت</th><th>نوبت ۷ روز آینده</th><th>برگزارشده (۳۰ روز)</th><th>لغو/غیبت (۳۰ روز)</th><th>رابطه‌ی فعال</th></tr></thead>
             <tbody>
               {d.therapists.map((t) => (
@@ -110,7 +111,7 @@ export function ManagerDashboard({ go }: { go: (tab: string) => void }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </DataTable>
         )}
       </section>
 
@@ -137,11 +138,11 @@ export function ManagerDashboard({ go }: { go: (tab: string) => void }) {
       <section className="card widget">
         <h3>دسترسی سریع</h3>
         <div className="quick">
-          <button className="secondary" onClick={() => go('book')}>ثبت نوبت</button>
-          <button className="secondary" onClick={() => go('staff')}>دعوت همکار</button>
-          <button className="secondary" onClick={() => go('reports')}>گزارش‌ها</button>
-          <button className="secondary" onClick={() => go('settings')}>تنظیمات کلینیک</button>
-          <button className="secondary" onClick={() => go('privacy')}>حریم خصوصی</button>
+          <button className="link" onClick={() => go('book')}>ثبت نوبت</button>
+          <button className="link" onClick={() => go('staff')}>دعوت همکار</button>
+          <button className="link" onClick={() => go('reports')}>گزارش‌ها</button>
+          <button className="link" onClick={() => go('settings')}>تنظیمات کلینیک</button>
+          <button className="link" onClick={() => go('privacy')}>حریم خصوصی</button>
         </div>
       </section>
     </>
@@ -213,10 +214,10 @@ export function Reports() {
           <h3>{r.title}</h3>
           <p className="small muted">{fullDate(r.from)} تا {fullDate(r.to)}</p>
           {r.rows.length === 0 ? <p className="muted">در این بازه داده‌ای نیست.</p> : (
-            <table>
+            <DataTable>
               <thead><tr>{r.columns.map((c) => <th key={c.key}>{/* shown in tomans; the Excel file keeps rials */ c.label.replace('ریال', 'تومان')}</th>)}</tr></thead>
               <tbody>{r.rows.map((row, i) => <tr key={i}>{r.columns.map((c) => <td key={c.key}>{cell(c.key, row[c.key]!)}</td>)}</tr>)}</tbody>
-            </table>
+            </DataTable>
           )}
         </>
       )}
@@ -262,7 +263,7 @@ export function PrivacyAdmin() {
         <p className="small muted">تیم پشتیبانی MindOS فقط با تأیید شما، برای مدت محدود و فقط در همان بخش، اطلاعات عملیاتی را می‌بیند. هیچ‌گاه به پرونده‌ی بالینی دسترسی ندارد.</p>
         {support?.requests.length === 0 && <p className="muted small">درخواستی ثبت نشده است.</p>}
         {!!support?.requests.length && (
-          <table>
+          <DataTable>
             <thead><tr><th>تیکت</th><th>دلیل</th><th>بخش</th><th>مدت</th><th>وضعیت</th><th /></tr></thead>
             <tbody>
               {support.requests.map((s) => (
@@ -282,7 +283,7 @@ export function PrivacyAdmin() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </DataTable>
         )}
         {!!support?.accessLog.length && (
           <details>
@@ -299,7 +300,7 @@ export function PrivacyAdmin() {
         <p className="small muted">دریافت داده‌ها بلافاصله به خود مراجع تحویل می‌شود. با تأیید حذف، حساب مراجع در این کلینیک بسته، نام او حذف و نوبت‌های آینده لغو می‌شود. سوابق بالینی طبق الزامات قانونی نگهداری می‌شوند.</p>
         {dsr.length === 0 && <p className="muted small">درخواستی ثبت نشده است.</p>}
         {dsr.length > 0 && (
-          <table>
+          <DataTable>
             <thead><tr><th>مراجع</th><th>نوع</th><th>تاریخ</th><th>وضعیت</th><th /></tr></thead>
             <tbody>
               {dsr.map((d) => (
@@ -318,14 +319,14 @@ export function PrivacyAdmin() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </DataTable>
         )}
       </section>
 
       <section className="card span2">
         <h3>سیاست نگهداری داده</h3>
         <p className="small muted">پس از این مدت، داده به‌طور خودکار حذف می‌شود. خالی یعنی «نگهداری». مقادیر پیش‌فرض پیشنهادی‌اند و باید با مشاور حقوقی تأیید شوند.</p>
-        <table>
+        <DataTable>
           <thead><tr><th>نوع داده</th><th>مدت نگهداری (روز)</th><th>حذف‌شده تاکنون</th><th /></tr></thead>
           <tbody>
             {ret?.policies.map((p) => {
@@ -350,7 +351,7 @@ export function PrivacyAdmin() {
               );
             })}
           </tbody>
-        </table>
+        </DataTable>
       </section>
       {msg && <p className="ok span2">{msg}</p>}
       {error && <p className="error span2" role="alert">{error}</p>}

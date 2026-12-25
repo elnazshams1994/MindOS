@@ -121,6 +121,50 @@ const SECTIONS = [
   { key: 'homework', label: 'تمرین' }, { key: 'progress', label: 'پیشرفت' }, { key: 'memory', label: 'حافظه درمان' }, { key: 'messages', label: 'پیام‌ها' },
 ];
 
+/** What each section holds right now, shown under its name in the index. `todo` marks work waiting for the therapist. */
+function sectionFact(key: string, d: CaseData): { text: string; todo?: boolean } {
+  const count = (n: number, what: string) => ({ text: n ? `${fa(n)} ${what}` : 'خالی' });
+  if (key === 'sessions') {
+    const held = d.sessions.filter((s) => s.status === 'completed');
+    const left = held.filter((s) => s.summary?.status !== 'approved').length;
+    return left ? { text: `${fa(left)} خلاصه‌ی ناتمام`, todo: true } : count(held.length, 'جلسه‌ی برگزارشده');
+  }
+  if (key === 'notes') return count(d.notes.length, 'یادداشت');
+  if (key === 'goals') return count(d.goals.filter((g) => g.status === 'active').length, 'هدف فعال');
+  if (key === 'homework') {
+    const waiting = d.homework.filter((h) => h.status === 'submitted').length;
+    return waiting ? { text: `${fa(waiting)} منتظر بازبینی`, todo: true } : count(d.homework.filter((h) => ['assigned', 'in_progress'].includes(h.status)).length, 'تمرین باز');
+  }
+  if (key === 'progress') return count(d.progress.length, 'ثبت');
+  if (key === 'memory') return count(d.memory.length, 'مورد');
+  if (key === 'messages') return { text: 'گفتگو با مراجع' };
+  return { text: '' };
+}
+
+/** Index of the patient's file, joined to the open sheet. On a phone it folds into one line naming the open section. */
+function CaseIndex({ d, current, onSelect }: { d: CaseData; current: string; onSelect: (key: string) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <nav className={'case-index' + (open ? ' open' : '')} aria-label="بخش‌های پرونده">
+      <button type="button" className="case-now" aria-expanded={open} aria-controls="case-sections" onClick={() => setOpen(!open)}>
+        <b>{SECTIONS.find((s) => s.key === current)?.label}</b><span>{open ? 'بستن فهرست' : 'بخش‌های دیگر پرونده'}</span>
+      </button>
+      <ul id="case-sections">
+        {SECTIONS.map((s) => {
+          const fact = sectionFact(s.key, d);
+          return (
+            <li key={s.key}>
+              <button type="button" aria-current={s.key === current ? 'true' : undefined} onClick={() => { onSelect(s.key); setOpen(false); }}>
+                <b>{s.label}</b>{fact.text && <span className={fact.todo ? 'todo' : ''}>{fact.text}</span>}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
 export function CaseView({ caseId, back }: { caseId: string; back: () => void }) {
   const [d, setD] = useState<CaseData | null>(null);
   const [section, setSection] = useState('sessions');
@@ -141,9 +185,9 @@ export function CaseView({ caseId, back }: { caseId: string; back: () => void })
       </div>
       {background(d.patient) && <p className="muted small">{background(d.patient)}</p>}
       {!writable && <p className="card soft">رابطه‌ی درمانی فعال نیست؛ پرونده فقط‌خواندنی است.</p>}
-      <div className="chips scroll">
-        {SECTIONS.map((s) => <button key={s.key} className={'chip' + (section === s.key ? ' on' : '')} onClick={() => setSection(s.key)}>{s.label}</button>)}
-      </div>
+      <div className="case-file">
+      <CaseIndex d={d} current={section} onSelect={setSection} />
+      <div className="case-sheet">
       {error && <p className="error" role="alert">{error}</p>}
       {section === 'sessions' && d.sessions.map((s) => <SessionSummary key={s.id + ':' + (s.summary?.version ?? 0)} caseId={caseId} s={s} run={run} writable={writable} />)}
       {section === 'notes' && <Notes d={d} run={run} writable={writable} />}
@@ -152,6 +196,8 @@ export function CaseView({ caseId, back }: { caseId: string; back: () => void })
       {section === 'progress' && <><ProgressAdmin d={d} run={run} writable={writable} /><ProgressAnalysis caseId={caseId} writable={writable} /></>}
       {section === 'memory' && <MemoryAdmin d={d} run={run} writable={writable} />}
       {section === 'messages' && <TherapistMessages caseId={caseId} writable={writable} />}
+      </div>
+      </div>
     </section>
   );
 }
@@ -171,7 +217,7 @@ function SessionSummary({ caseId, s, run, writable }: { caseId: string; s: CaseD
     <article className="card">
       <div className="row between">
         <strong>{fmtDateTime(s.start)}</strong>
-        <span className="small muted">{apptStatusLabel[s.status]}{sm ? ` · خلاصه: ${summaryStatusLabel[sm.status]} (نسخه ${sm.version})` : ''}</span>
+        <span className="small muted">{apptStatusLabel[s.status]}{sm ? ` · خلاصه: ${summaryStatusLabel[sm.status]} (نسخه ${fa(sm.version)})` : ''}</span>
       </div>
       {s.status !== 'completed' ? <p className="small muted">خلاصه بعد از برگزاری جلسه نوشته می‌شود.</p> : (
         <>
@@ -430,7 +476,7 @@ function ProgressAdmin({ d, run, writable }: { d: CaseData; run: Run; writable: 
   return (
     <div className="card">
       <div className="chips scroll">
-        {Object.entries(measureLabel).map(([k, v]) => <button key={k} className={'chip' + (measure === k ? ' on' : '')} onClick={() => setMeasure(k)}>{v}</button>)}
+        {Object.entries(measureLabel).map(([k, v]) => <button key={k} className={'chip' + (measure === k ? ' on' : '')} aria-pressed={measure === k} onClick={() => setMeasure(k)}>{v}</button>)}
       </div>
       <ProgressChart points={d.progress} measure={measure} />
       {writable && (

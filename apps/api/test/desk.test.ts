@@ -189,3 +189,36 @@ describe('registers', () => {
     expect((await api(t, other).get(`/desk/registers/${mine}`)).statusCode).toBe(404);
   });
 });
+
+describe("the patient's own account", () => {
+  it('lists what is left to pay and each payment, for the signed-in patient only', async () => {
+    const p = await newPatient(t);
+    const other = await newPatient(t);
+    const patient = (await t.admin.query(`select m.id from clinic_memberships m join users u on u.id = m.user_id where u.phone_e164 = $1 and m.role = 'patient'`, [p.phone])).rows[0].id;
+    const start = (await slots(t, desk, th.id))[0]!.start;
+    const b = await api(t, desk).post('/desk/appointments', { patientMembershipId: patient, therapistMembershipId: th.id, start, mode: 'in_person', firstSession: true }, idem());
+    const id = b.json().data.id as string;
+    const mine = async (s: Session) => (await api(t, s).get('/payments/mine')).json().data;
+    expect(await mine(p)).toMatchObject([{ appointmentId: id, feeRials: FEE, dueRials: FEE, payableOnline: false, payments: [] }]);
+
+    await open(desk);
+    const first = await pay(desk, id, 2_000_000);
+    expect(first.statusCode).toBe(201);
+    expect(await mine(p)).toMatchObject([{ dueRials: FEE - 2_000_000, payments: [{ amountRials: 2_000_000, method: 'cash', refunded: false }] }]);
+    await pay(desk, id, 3_000_000, 'card_terminal');
+    expect((await mine(p))[0]).toMatchObject({ dueRials: 0 });
+    // A voided receipt is not a payment, and the amount is due again.
+    await api(t, desk).post(`/desk/payments/${first.json().data.id}/void`, { reason: 'اشتباه ثبت شد' });
+    const after = (await mine(p))[0];
+    expect(after.dueRials).toBe(2_000_000);
+    expect(after.payments).toHaveLength(1);
+
+    // A cancelled session is no longer due, but the money already paid for it stays visible.
+    await api(t, desk).post(`/appointments/${id}/cancel`, {});
+    expect((await mine(p))[0]).toMatchObject({ status: 'cancelled', dueRials: 0, payments: [{ amountRials: 3_000_000 }] });
+
+    expect(await mine(other)).toEqual([]);
+    expect((await api(t, desk).get('/payments/mine')).statusCode).toBe(403);
+    expect((await api(t, th.s).get('/payments/mine')).statusCode).toBe(403);
+  });
+});

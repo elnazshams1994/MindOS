@@ -1,3 +1,4 @@
+import { DataTable } from '../components/DataTable';
 import { ClinicInfoEditor } from './PreSessionForms';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { PushSettings } from '../components/PushSettings';
@@ -137,7 +138,7 @@ function ManagerHome() {
 
       <section className="card span2">
         <h3>کارکنان</h3>
-        <table>
+        <DataTable>
           <thead><tr><th>نام</th><th>شماره</th><th>نقش</th><th>وضعیت</th><th /></tr></thead>
           <tbody>
             {staff.map((m) => (
@@ -153,12 +154,12 @@ function ManagerHome() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </DataTable>
       </section>
 
       <section className="card span2">
         <h3>دعوت‌نامه‌ها</h3>
-        <table>
+        <DataTable>
           <thead><tr><th>شماره</th><th>نقش</th><th>وضعیت</th><th /></tr></thead>
           <tbody>
             {invites.map((i) => (
@@ -170,7 +171,7 @@ function ManagerHome() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </DataTable>
       </section>
     </div>
   );

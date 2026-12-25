@@ -1,3 +1,4 @@
+import { DataTable } from '../components/DataTable';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { request, toPersianDigits as fa } from '../lib/api';
 import { fmtDateTime, fmtTime } from '../lib/format';
@@ -64,7 +65,7 @@ function Tenants({ owner }: { owner: boolean }) {
     <>
       <section className="card span2">
         <h3>کلینیک‌ها</h3>
-        <table>
+        <DataTable>
           <thead><tr><th>نام</th><th>شناسه</th><th>وضعیت</th><th>مدیر</th><th>درمانگر</th><th>پذیرش</th><th>مراجع</th><th>آخرین فعالیت</th>{owner && <th />}</tr></thead>
           <tbody>
             {list.map((t) => (
@@ -77,12 +78,12 @@ function Tenants({ owner }: { owner: boolean }) {
                   {t.status !== 'suspended'
                     ? <button className="link" onClick={() => confirm(`دسترسی همه‌ی کاربران «${t.name}» معلق شود؟`) && act(() => request('POST', `/platform/tenants/${t.id}/status`, { status: 'suspended' }), 'کلینیک معلق شد.')}>تعلیق</button>
                     : <button className="link" onClick={() => act(() => request('POST', `/platform/tenants/${t.id}/status`, { status: 'active' }), 'کلینیک فعال شد.')}>فعال‌سازی</button>}
-                  {t.status === 'trial' && <button className="link" onClick={() => act(() => request('POST', `/platform/tenants/${t.id}/status`, { status: 'active' }), 'کلینیک فعال شد.')}>فعال (پایان دوره‌ی آزمایشی)</button>}
+                  {t.status === 'trial' && <button className="link" onClick={() => act(() => request('POST', `/platform/tenants/${t.id}/status`, { status: 'active' }), 'کلینیک فعال شد.')}>پایان دوره‌ی آزمایشی</button>}
                 </td>}
               </tr>
             ))}
           </tbody>
-        </table>
+        </DataTable>
       </section>
       {features && <Features tenant={features} close={() => setFeatures(null)} />}
       {owner && (
@@ -245,7 +246,7 @@ function Features({ tenant, close }: { tenant: Tenant; close: () => void }) {
       <div className="row between"><h3>ضبط، متن و هوش مصنوعی — {tenant.name}</h3><button className="link" onClick={close}>بستن</button></div>
       <p className="small muted">روشن کردن هر قابلیت فقط با شماره‌ی تأییدیه‌ی حقوقی و بالینی ممکن است و در گزارش ممیزی کلینیک ثبت می‌شود. مدیر کلینیک هر زمان می‌تواند آن را خاموش کند؛ پس از خاموش شدن، تأییدیه‌ی تازه لازم است.</p>
       {d && (
-        <table>
+        <DataTable>
           <thead><tr><th>قابلیت</th><th>وضعیت</th><th>تأییدیه‌ها</th><th /></tr></thead>
           <tbody>
             {(['recording', 'stt', 'ai'] as const).map((k) => {
@@ -264,7 +265,7 @@ function Features({ tenant, close }: { tenant: Tenant; close: () => void }) {
               );
             })}
           </tbody>
-        </table>
+        </DataTable>
       )}
       {form && (
         <form onSubmit={(e: FormEvent) => { e.preventDefault(); act({ ...form, enabled: true }); }}>
@@ -318,7 +319,7 @@ function Alerts({ owner }: { owner: boolean }) {
         <p className="small muted">قواعد هر دقیقه اجرا می‌شوند. هشدارها فقط شناسه و تعداد دارند، نه محتوا. راهنمای پاسخ: docs/runbooks/incident-response.md</p>
         {list.length === 0 && <p className="ok small">هشداری ثبت نشده است.</p>}
         {list.length > 0 && (
-          <table>
+          <DataTable>
             <thead><tr><th>قاعده</th><th>شدت</th><th>موضوع</th><th>کلینیک</th><th>تعداد</th><th>آخرین بار</th><th /></tr></thead>
             <tbody>
               {list.map((a) => (
@@ -333,7 +334,7 @@ function Alerts({ owner }: { owner: boolean }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </DataTable>
         )}
       </section>
       {owner && (
