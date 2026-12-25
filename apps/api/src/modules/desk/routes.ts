@@ -89,6 +89,7 @@ export async function deskRoutes(app: FastifyInstance) {
   const deps = app.deps;
 
   // ---- Walk-in patient ------------------------------------------------------------------------
+  // The patient completes the consents and the registration profile (name prefilled) at their own first sign-in.
   // Same answer whether or not the phone number already has a MindOS account elsewhere.
   app.post('/desk/patients', { preHandler: requirePermission('patients.register') }, async (req, reply) => {
     const ctx = tenantCtx(req);
@@ -97,8 +98,8 @@ export async function deskRoutes(app: FastifyInstance) {
       await c.query(`insert into users (phone_e164, created_by) values ($1, $2) on conflict (phone_e164) do nothing`, [b.phone, ctx.userId]);
       const user = (await c.query<{ id: string }>(`select id from users where phone_e164 = $1`, [b.phone])).rows[0]!;
       const ins = await c.query<{ id: string }>(
-        `insert into clinic_memberships (tenant_id, user_id, role, status, joined_via, created_by)
-         values ($1, $2, 'patient', 'pending_consent', 'reception', $3)
+        `insert into clinic_memberships (tenant_id, user_id, role, status, joined_via, created_by, profile_pending)
+         values ($1, $2, 'patient', 'pending_consent', 'reception', $3, true)
          on conflict (tenant_id, user_id, role) do nothing returning id`, [ctx.tenantId, user.id, ctx.userId]);
       const created = ins.rowCount === 1;
       const m = (await c.query<{ id: string; status: string }>(

@@ -350,7 +350,7 @@ function NewPatient({ phone: initial, onDone, onCancel }: { phone: string; onDon
         <label htmlFor="np-last">نام خانوادگی<input id="np-last" value={f.lastName} maxLength={80} required onChange={(e) => setF({ ...f, lastName: e.target.value })} /></label>
         <label htmlFor="np-phone">موبایل خود مراجع<input id="np-phone" dir="ltr" inputMode="tel" value={f.phone} maxLength={20} required onChange={(e) => setF({ ...f, phone: e.target.value })} /></label>
       </div>
-      <p className="small muted">مراجع بعداً با همین شماره وارد برنامه می‌شود و رضایت‌نامه‌ها را خودش تأیید می‌کند. تا آن زمان پیامک یادآوری برایش فرستاده نمی‌شود.</p>
+      <p className="small muted">مراجع بعداً با همین شماره وارد برنامه می‌شود، رضایت‌نامه‌ها را تأیید و اطلاعات پروفایلش را خودش کامل می‌کند. تا آن زمان پیامک یادآوری برایش فرستاده نمی‌شود.</p>
       <div className="row"><button className="primary">ثبت مراجع</button><button type="button" className="link" onClick={onCancel}>انصراف</button></div>
       {error && <p className="error" role="alert">{error}</p>}
     </form>
