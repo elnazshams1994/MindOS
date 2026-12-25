@@ -12,7 +12,9 @@ describe('demo data', () => {
     expect(await seedDemo(t.deps.config, inject('adminUrl'))).toEqual({ created: all, skipped: [] });
     expect(await seedDemo(t.deps.config, inject('adminUrl'))).toEqual({ created: [], skipped: all });
 
-    const count = async (sql: string) => Number((await t.admin.query(`select count(*) as n from ${sql}`)).rows[0].n);
+    // Demo clinics only: the other test files share this database.
+    const count = async (sql: string) => Number((await t.admin.query(
+      `select count(*) as n from ${sql} and tenant_id in (select id from tenants where slug = any($1))`, [all])).rows[0].n);
     const by = async (slug: string, col: string, table: string) => Object.fromEntries((await t.admin.query(
       `select x.${col} as k, count(*)::int as n from ${table} x join tenants t on t.id = x.tenant_id where t.slug = $1 group by 1`, [slug])).rows.map((r) => [r.k, r.n]));
     expect(await by('aramesh', 'status', 'care_relationships')).toEqual({ active: 3, pending: 1, cancelled: 1, ended: 1, paused: 1 });
