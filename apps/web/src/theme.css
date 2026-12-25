@@ -224,13 +224,6 @@ button.primary { box-shadow: 0 1px 0 rgb(59 80 109 / .18); }
 .page-head h1 { font-size: 1.4rem; line-height: 1.5; }
 @media (min-width: 1000px) {
   .page-head h1 { font-size: 1.7rem; }
-  .staff:not(.voice-only) .staff-side { background: var(--surface); border: 0; border-inline-end: 1px solid var(--line); }
-  .staff:not(.voice-only) .staff-brand b { color: var(--ink); }
-  .staff:not(.voice-only) .staff-brand .p-mark { background: var(--primary); }
-  .staff:not(.voice-only) .staff-brand > div > span { color: var(--muted); }
-  .staff:not(.voice-only) .staff-side nav button, .staff:not(.voice-only) .staff-logout { color: var(--muted); }
-  .staff:not(.voice-only) .staff-side nav button:hover, .staff:not(.voice-only) .staff-logout:hover { background: var(--soft); color: var(--primary-strong); }
-  .staff:not(.voice-only) .staff-side nav button.on { background: var(--accent-50); color: var(--primary-strong); box-shadow: inset -3px 0 0 var(--accent); }
 }
 
 /* ---- Sign-in --------------------------------------------------------------- */
@@ -361,3 +354,88 @@ button.primary { box-shadow: 0 1px 0 rgb(59 80 109 / .18); }
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 16px; }
 .ticket { display: inline-block; white-space: nowrap; }
 @media (max-width: 640px) { .weeks { gap: 4px; } .weeks-label > span { display: block; } }
+
+/* ---- Choosing between sections or measures: words, the current one marked with a highlighter ---- */
+.p-seg { gap: 4px 20px; border-bottom: 0; }
+.p-seg button, .chips.scroll > button.chip, .patient .chips.scroll > button.chip, .staff .chips.scroll > button.chip {
+  background: none; box-shadow: none; border: 0; border-radius: 0; color: var(--muted); padding: 0 4px; min-height: 48px; font-weight: 500; }
+.p-seg button[aria-pressed="true"], .chips.scroll > button.chip.on, .patient .chips.scroll > button.chip.on, .staff .chips.scroll > button.chip.on {
+  background: none; border: 0; color: var(--ink); font-weight: 800; text-decoration: underline; text-decoration-color: var(--care); text-decoration-thickness: 8px; text-underline-offset: -2px; text-decoration-skip-ink: none; }
+.chips.scroll { gap: 4px 18px; }
+.p-seg, .chips.scroll { flex-wrap: wrap; overflow: visible; }
+@media (max-width: 420px) { .p-seg, .chips.scroll { gap: 0 8px; } }
+
+/* ---- Buttons (MASTER.md §7): one family, squared like a stamp on paper -----------------------
+   Filled navy = the one main action. Navy outline = another action. Underlined words = small actions. */
+button.primary, button.secondary, button.danger, .p-hero .p-actions button.ghost { border-radius: 5px; box-shadow: none; padding: 0 22px; font-weight: 700; }
+button.primary { border: 1.5px solid var(--primary); }
+button.primary:hover:not(:disabled) { border-color: var(--primary-strong); }
+button.secondary, .patient button.secondary, .p-hero .p-actions button.ghost { background: var(--surface); color: var(--primary); border: 1.5px solid var(--primary); font-weight: 600; }
+button.secondary:hover:not(:disabled), .p-hero .p-actions button.ghost:hover:not(:disabled) { background: var(--calm); color: var(--primary-strong); }
+button:active:not(:disabled) { transform: translateY(1px); }
+button.link, .p-more { text-decoration: underline; text-decoration-color: var(--sage-100); text-decoration-thickness: 1.5px; text-underline-offset: 6px; font-weight: 500; }
+button.link:hover:not(:disabled), .p-more:hover { text-decoration-color: currentColor; text-underline-offset: 6px; }
+button.link.inline { min-height: 0; padding: 0; font: inherit; }
+button.link:has(> .icon:only-child) { text-decoration: none; }
+.p-more > .icon { display: none; } /* the underline already says "opens a page" */
+/* A main button is as wide as its words on a desk screen, and as wide as the form on a phone. */
+@media (min-width: 641px) { .staff form:not(.row) > button.primary, .staff form:not(.row) > button.secondary { align-self: flex-start; min-width: 148px; } }
+
+/* One of a few: a single ruled strip. */
+.segmented, .staff .segmented { padding: 0; gap: 0; background: var(--surface); box-shadow: none; border: 1.5px solid var(--primary); border-radius: 5px; overflow: hidden; align-self: flex-start; }
+.segmented button, .staff .segmented button { border-radius: 0; color: var(--primary); min-height: 44px; padding: 0 18px; font-weight: 500; }
+.segmented button + button { border-inline-start: 1.5px solid var(--primary); }
+.segmented button.on, .staff .segmented button.on { background: var(--primary); color: var(--primary-ink); font-weight: 700; }
+.segmented button:focus-visible { outline-offset: -5px; outline-color: var(--care); }
+
+/* Several of many: words with a tick box, like a paper form. */
+.chips:not(.scroll) > button.chip, .patient .chips:not(.scroll) > button.chip { background: none; box-shadow: none; border: 0; border-radius: 0; color: var(--ink); padding: 0 2px; min-height: 48px; display: inline-flex; align-items: center; gap: 10px; }
+.chips:not(.scroll) { gap: 0 24px; flex-wrap: wrap; }
+.chips:not(.scroll) > button.chip::before { content: ''; width: 20px; height: 20px; flex: none; border: 1.5px solid var(--primary); border-radius: 3px; background: var(--surface); }
+.chips:not(.scroll) > button.chip.on { background: none; color: var(--ink); font-weight: 700; }
+.chips:not(.scroll) > button.chip.on::before { background: var(--primary) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / 15px no-repeat; }
+.emergency a.chip, .patient .emergency a.chip { border-radius: 5px; border: 1.5px solid var(--primary); background: var(--surface); color: var(--primary); }
+
+.time, .patient .time { border: 1px solid var(--sage-100); border-radius: 5px; box-shadow: none; }
+.time:hover:not(:disabled), .patient .time:hover:not(:disabled) { background: var(--primary); color: var(--primary-ink); }
+.list-button, .patient .list-button, .staff .list-button { border-radius: 6px; }
+.staff .list-button:hover:not(:disabled) { background: var(--gentle-50); }
+.cal .cal-day, .cal .cal-months button, .cal-nav, .cal-title { border-radius: 4px; }
+.staff .badge, .badge, .p-chip { border-radius: 3px; }
+
+/* Rows that open a page: a bare line icon, no coloured disc. */
+.row-ic, .row-ic.purple, .row-ic.blue, .row-ic.green, .row-ic.yellow, .row-ic.pink { background: none; color: var(--primary); width: 28px; }
+
+/* Patient navigation: heavier word and a thick edge on the current page, no filled pill. */
+.patient .bottom-nav .nav-wide { display: none; }
+@media (max-width: 999px) {
+  .patient .bottom-nav button.active { color: var(--ink); font-weight: 800; }
+  .patient .bottom-nav button.active .pill { background: none; color: var(--primary); }
+  .patient .bottom-nav button.active::before { display: block; inset-inline: 18%; height: 4px; border-radius: 0; }
+}
+@media (min-width: 1000px) {
+  .patient .bottom-nav .nav-wide { display: flex; }
+  .patient .bottom-nav { padding-inline: 0; }
+  .patient .nav-brand { padding-inline: 24px; }
+  .patient .bottom-nav button { padding: 0 24px; border-radius: 0; }
+  .patient .bottom-nav button.active { background: none; color: var(--ink); font-weight: 800; }
+  .patient .bottom-nav button.active::before { inset: 0 0 0 auto; width: 5px; border-radius: 0; }
+  .patient .nav-help { margin-inline: 24px; }
+}
+
+/* Patient's account with the clinic */
+.bill-sum { font-size: 1.1rem; margin: 4px 0 16px; }
+.bill-sum b { font-size: 1.6rem; font-weight: 800; color: var(--ink); }
+.bill-list { list-style: none; margin: 0 0 12px; padding: 0; border-top: 2px solid var(--primary); }
+.bill-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.bill-list li > div { display: grid; }
+.bill-list li span, .bill-list li p { font-size: .875rem; color: var(--calm-ink); margin: 0; }
+.bill-list li p { grid-column: 1 / -1; }
+.bill-list li button { justify-self: start; }
+.bills td:first-child small { display: block; }
+.bills td b { font-weight: 600; }
+.bills .bill-note { color: var(--ink); }
+.bills td:nth-child(3) { font-size: .875rem; }
+.bill-group { margin-bottom: 24px; }
+.bill-group h3 { margin: 0; }
+.bill-group > p { margin: 0 0 10px; }

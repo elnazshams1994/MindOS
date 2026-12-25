@@ -190,7 +190,7 @@ function ProgressLog({ caseId, points, onSaved, canEdit }: { caseId: string; poi
   return (
     <div className="card">
       <div className="chips scroll">
-        {Object.entries(measureLabel).map(([k, v]) => <button key={k} className={'chip' + (measure === k ? ' on' : '')} onClick={() => setMeasure(k)}>{v}</button>)}
+        {Object.entries(measureLabel).map(([k, v]) => <button key={k} className={'chip' + (measure === k ? ' on' : '')} aria-pressed={measure === k} onClick={() => setMeasure(k)}>{v}</button>)}
       </div>
       <ProgressChart points={points} measure={measure} />
       {canEdit && (

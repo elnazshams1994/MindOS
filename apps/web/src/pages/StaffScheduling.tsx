@@ -1,11 +1,13 @@
+import { DataTable } from '../components/DataTable';
 import { PatientFormsViewer } from './PreSessionForms';
+import { ReceivePayment, remainingRials, toman } from './CashDesk';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { canEnterVoice } from './PatientCare';
 import { WeekGrid } from '../components/WeekGrid';
 import { SlotPicker } from '../components/SlotPicker';
 import { DatePicker } from '../components/DatePicker';
 import { midnight, today } from '../lib/jalali';
-import { request } from '../lib/api';
+import { request, type ApiError } from '../lib/api';
 import {
   apptStatusLabel, dayKey, fmtDay, fmtTime, fmtToman, modeLabel, paymentLabel, supportAreaLabel, weekdayLabel, weekdayOrder,
   type Appointment, type Slot, type Therapist,
@@ -21,6 +23,7 @@ export function ScheduleView({ desk, joinVoice }: { desk: boolean; joinVoice?: (
   const [therapist, setTherapist] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const [moving, setMoving] = useState<Appointment | null>(null);
+  const [paying, setPaying] = useState<Appointment | null>(null);
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
@@ -49,17 +52,19 @@ export function ScheduleView({ desk, joinVoice }: { desk: boolean; joinVoice?: (
   for (const a of shown) byDay.set(dayKey(a.start), [...(byDay.get(dayKey(a.start)) ?? []), a]);
   const now = Date.now();
   const nameOf = (a: Appointment) => [a.patientFirstName, a.patientLastName].filter(Boolean).join(' ') || 'مراجع';
-  const status = (a: Appointment) => <><span className="badge">{apptStatusLabel[a.status]}</span> {paymentLabel[a.paymentStatus] && <span className="small muted">{paymentLabel[a.paymentStatus]}</span>}</>;
+  const status = (a: Appointment) => <><span className="badge">{apptStatusLabel[a.status]}</span> {paymentLabel[a.paymentStatus] && <span className="small muted">{paymentLabel[a.paymentStatus]}</span>}
+    {desk && remainingRials(a) > 0 && <span className="small muted"> مانده {toman(remainingRials(a))}</span>}</>;
   const actions = (a: Appointment) => {
     const started = new Date(a.start).getTime() <= now;
     return <>
       {joinVoice && canEnterVoice(a) && <button className="primary" onClick={() => joinVoice(a.id)}>ورود به جلسه‌ی آنلاین</button>}
+      {desk && remainingRials(a) > 0 && <button className="link" onClick={() => { setPaying(a); setMoving(null); setError(''); }}>دریافت وجه</button>}
       {desk && a.status === 'confirmed' && <button className="link" onClick={() => act(a.id, 'check-in')}>پذیرش</button>}
       {['confirmed', 'checked_in'].includes(a.status) && started && <button className="link" onClick={() => act(a.id, 'start')}>شروع جلسه</button>}
       {['checked_in', 'in_progress'].includes(a.status) && <button className="link" onClick={() => act(a.id, 'complete')}>برگزار شد</button>}
       {a.status === 'confirmed' && started && <button className="link" onClick={() => act(a.id, 'no-show')}>عدم حضور</button>}
       {['pending_confirmation', 'confirmed'].includes(a.status) && !started && <>
-        {desk && <button className="link" onClick={() => { setMoving(a); setError(''); }}>تغییر زمان</button>}
+        {desk && <button className="link" onClick={() => { setMoving(a); setPaying(null); setError(''); }}>تغییر زمان</button>}
         <button className="link" onClick={() => confirm('نوبت لغو شود؟') && act(a.id, 'cancel')}>لغو</button>
       </>}
     </>;
@@ -86,6 +91,7 @@ export function ScheduleView({ desk, joinVoice }: { desk: boolean; joinVoice?: (
         </div>
       </div>
       {error && <p className="error" role="alert">{error}</p>}
+      {paying && <ReceivePayment key={paying.id} appointment={paying} name={nameOf(paying)} onCancel={() => setPaying(null)} onDone={() => { setPaying(null); load().catch((e) => setError(e.message)); }} />}
       {moving && (
         <div className="card soft">
           <h4>زمان تازه برای {nameOf(moving)} (اکنون: {fmtDay(moving.start)} ساعت {fmtTime(moving.start)})</h4>
@@ -109,7 +115,7 @@ export function ScheduleView({ desk, joinVoice }: { desk: boolean; joinVoice?: (
           {[...byDay.entries()].map(([k, list]) => (
             <div key={k}>
               <h4>{fmtDay(list[0]!.start)}</h4>
-              <table>
+              <DataTable className="agenda">
                 <tbody>
                   {list.map((a) => (
                     <tr key={a.id} className={a.status === 'cancelled' ? 'muted' : ''}>
@@ -122,7 +128,7 @@ export function ScheduleView({ desk, joinVoice }: { desk: boolean; joinVoice?: (
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </DataTable>
             </div>
           ))}
         </>
@@ -162,7 +168,7 @@ export function CareRequests() {
           {open === r.id && <PatientFormsViewer careId={r.id} />}
         </div>
       ))}
-      <p className="muted small">مراجعان فعال: {rows.filter((r) => r.status === 'active').length}</p>
+      <p className="muted small">مراجعان فعال: {rows.filter((r) => r.status === 'active').length.toLocaleString('fa-IR')}</p>
       {error && <p className="error" role="alert">{error}</p>}
     </section>
   );
@@ -239,13 +245,13 @@ export function TherapistProfileForm() {
       <p>زمینه‌های کاری</p>
       <div className="chips wrap">
         {Object.entries(supportAreaLabel).map(([k, v]) => (
-          <button type="button" key={k} className={'chip' + (f.supportAreas.includes(k) ? ' on' : '')} onClick={() => toggle('supportAreas', k)}>{v}</button>
+          <button type="button" key={k} className={'chip' + (f.supportAreas.includes(k) ? ' on' : '')} aria-pressed={f.supportAreas.includes(k)} onClick={() => toggle('supportAreas', k)}>{v}</button>
         ))}
       </div>
       <p>نوع جلسه</p>
       <div className="chips">
         {Object.entries(modeLabel).map(([k, v]) => (
-          <button type="button" key={k} className={'chip' + (f.sessionModes.includes(k) ? ' on' : '')} onClick={() => toggle('sessionModes', k)}>{v}</button>
+          <button type="button" key={k} className={'chip' + (f.sessionModes.includes(k) ? ' on' : '')} aria-pressed={f.sessionModes.includes(k)} onClick={() => toggle('sessionModes', k)}>{v}</button>
         ))}
       </div>
       <button className="primary" disabled={f.sessionModes.length === 0}>ذخیره</button>
@@ -257,57 +263,97 @@ export function TherapistProfileForm() {
 
 interface PatientHit { membershipId: string; firstName: string | null; lastName: string | null; phone: string; therapists: { membershipId: string; name: string | null }[] }
 
-/** Reception books a follow-up for a patient who already has an active care relationship. */
+/** Reception: find or register a patient, then book a follow-up or the first session with a therapist. */
 export function DeskBooking() {
   const [q, setQ] = useState('');
-  const [hits, setHits] = useState<PatientHit[]>([]);
+  const [hits, setHits] = useState<PatientHit[] | null>(null);
+  const [adding, setAdding] = useState(false);
   const [patient, setPatient] = useState<PatientHit | null>(null);
-  const [therapist, setTherapist] = useState<string | null>(null);
+  const [therapists, setTherapists] = useState<Therapist[]>([]);
+  const [therapist, setTherapist] = useState('');
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
+  useEffect(() => { request<Therapist[]>('GET', '/therapists').then(setTherapists).catch((e) => setError(e.message)); }, []);
 
+  const pick = (h: PatientHit) => { setPatient(h); setAdding(false); setTherapist(h.therapists[0]?.membershipId ?? ''); setMsg(''); };
   async function search(e: FormEvent) {
-    e.preventDefault(); setError(''); setPatient(null);
+    e.preventDefault(); setError(''); setMsg(''); setPatient(null); setAdding(false);
     try { setHits(await request<PatientHit[]>('GET', `/desk/patients?q=${encodeURIComponent(q)}`)); } catch (err) { setError((err as Error).message); }
   }
+  const known = !!patient?.therapists.some((t) => t.membershipId === therapist);
   async function book(s: Slot) {
     setError(''); setMsg('');
     try {
-      await request('POST', '/desk/appointments', { patientMembershipId: patient!.membershipId, therapistMembershipId: therapist, start: s.start, mode: s.mode }, { idempotent: true });
-      setMsg('نوبت ثبت شد.'); setTherapist(null);
+      await request('POST', '/desk/appointments', { patientMembershipId: patient!.membershipId, therapistMembershipId: therapist, start: s.start, mode: s.mode, firstSession: !known }, { idempotent: true });
+      setMsg(known ? 'نوبت ثبت شد.' : 'نوبت جلسه‌ی اول ثبت شد و پس از پذیرش درمانگر قطعی می‌شود.'); setTherapist('');
     } catch (err) { setError((err as Error).message); }
   }
+  const name = (h: PatientHit) => [h.firstName, h.lastName].filter(Boolean).join(' ') || 'بدون نام';
+  const others = therapists.filter((t) => t.acceptingNewPatients !== false && !patient?.therapists.some((p) => p.membershipId === t.membershipId));
+  const modes = therapists.find((t) => t.membershipId === therapist)?.sessionModes ?? ['in_person'];
 
   return (
     <section className="card span2">
-      <h3>ثبت نوبت برای مراجع</h3>
-      <form onSubmit={search} className="row">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="نام یا شماره موبایل" minLength={2} required />
+      <h3>پذیرش و ثبت نوبت</h3>
+      <form onSubmit={search} className="row search-row">
+        <input aria-label="نام یا شماره موبایل مراجع" value={q} onChange={(e) => setQ(e.target.value)} placeholder="نام یا شماره موبایل" minLength={2} required />
         <button className="secondary">جست‌وجو</button>
+        {!adding && <button type="button" className="link" onClick={() => { setAdding(true); setPatient(null); setMsg(''); setError(''); }}>مراجع جدید</button>}
       </form>
-      {!patient && hits.map((h) => (
-        <button key={h.membershipId} className="list-button" onClick={() => { setPatient(h); setTherapist(h.therapists[0]?.membershipId ?? null); }}>
-          <span>{[h.firstName, h.lastName].filter(Boolean).join(' ') || 'بدون نام'}</span><span dir="ltr" className="small">{h.phone}</span>
+      {adding && <NewPatient phone={/^[\d۰-۹+]+$/.test(q.trim()) ? q.trim() : ''} onCancel={() => setAdding(false)} onDone={(h, created) => {
+        pick(h); setMsg(created ? 'مراجع ثبت شد.' : 'این شماره از قبل در کلینیک ثبت شده است.');
+      }} />}
+      {!patient && !adding && hits?.length === 0 && <p className="muted">مراجعی پیدا نشد. می‌توانید او را با «مراجع جدید» ثبت کنید.</p>}
+      {!patient && !adding && hits?.map((h) => (
+        <button key={h.membershipId} className="list-button" onClick={() => pick(h)}>
+          <span>{name(h)}</span><span dir="ltr" className="small">{h.phone}</span>
         </button>
       ))}
       {patient && (
         <>
-          <p><strong>{[patient.firstName, patient.lastName].filter(Boolean).join(' ')}</strong> <button className="link" onClick={() => setPatient(null)}>تغییر</button></p>
-          {patient.therapists.length === 0 ? (
-            <p className="muted">این مراجع هنوز رابطه درمانی فعالی ندارد؛ جلسه اول را خودش از طریق برنامه درخواست می‌دهد.</p>
-          ) : (
-            <>
-              <select value={therapist ?? ''} onChange={(e) => setTherapist(e.target.value)} aria-label="درمانگر">
-                {patient.therapists.map((t) => <option key={t.membershipId} value={t.membershipId}>{t.name}</option>)}
-              </select>
-              {therapist && <SlotPicker therapistId={therapist} modes={['in_person', 'online']} onPick={book} />}
-            </>
-          )}
+          <p><strong>{name(patient)}</strong> <button className="link" onClick={() => setPatient(null)}>تغییر</button></p>
+          <label htmlFor="desk-therapist">درمانگر</label>
+          <select id="desk-therapist" value={therapist} onChange={(e) => { setTherapist(e.target.value); setMsg(''); }}>
+            <option value="">انتخاب کنید</option>
+            {patient.therapists.length > 0 && <optgroup label="درمانگران فعلی">{patient.therapists.map((t) => <option key={t.membershipId} value={t.membershipId}>{t.name ?? 'درمانگر'}</option>)}</optgroup>}
+            {others.length > 0 && <optgroup label="جلسه‌ی اول با">{others.map((t) => <option key={t.membershipId} value={t.membershipId}>{t.displayName ?? 'درمانگر'}</option>)}</optgroup>}
+          </select>
+          {therapist && !known && <p className="small muted">این جلسه‌ی اول با این درمانگر است و پس از پذیرش او قطعی می‌شود.</p>}
+          {therapist && <SlotPicker key={therapist} therapistId={therapist} modes={modes} onPick={book} />}
         </>
       )}
-      {msg && <p className="ok">{msg}</p>}
+      {msg && <p className="ok" role="status">{msg}</p>}
       {error && <p className="error" role="alert">{error}</p>}
     </section>
+  );
+}
+
+function NewPatient({ phone: initial, onDone, onCancel }: { phone: string; onDone: (h: PatientHit, created: boolean) => void; onCancel: () => void }) {
+  const [f, setF] = useState({ phone: initial, firstName: '', lastName: '' });
+  const [error, setError] = useState('');
+  async function submit(e: FormEvent) {
+    e.preventDefault(); setError('');
+    try {
+      const r = await request<{ membershipId: string; created: boolean }>('POST', '/desk/patients', f);
+      const hit = (await request<PatientHit[]>('GET', `/desk/patients?q=${encodeURIComponent(f.phone)}`)).find((h) => h.membershipId === r.membershipId);
+      if (hit) onDone(hit, r.created);
+    } catch (err) {
+      const x = err as ApiError;
+      setError(x.code === 'CONFLICT' ? 'حساب این مراجع بسته یا معلق است. با مدیر کلینیک هماهنگ کنید.' : x.code === 'UNPROCESSABLE' ? 'نام و شماره‌ی موبایل را بررسی کنید.' : x.message);
+    }
+  }
+  return (
+    <form className="card soft" onSubmit={submit}>
+      <h4>ثبت مراجع جدید</h4>
+      <div className="form-cols">
+        <label htmlFor="np-first">نام<input id="np-first" value={f.firstName} maxLength={80} required onChange={(e) => setF({ ...f, firstName: e.target.value })} /></label>
+        <label htmlFor="np-last">نام خانوادگی<input id="np-last" value={f.lastName} maxLength={80} required onChange={(e) => setF({ ...f, lastName: e.target.value })} /></label>
+        <label htmlFor="np-phone">موبایل خود مراجع<input id="np-phone" dir="ltr" inputMode="tel" value={f.phone} maxLength={20} required onChange={(e) => setF({ ...f, phone: e.target.value })} /></label>
+      </div>
+      <p className="small muted">مراجع بعداً با همین شماره وارد برنامه می‌شود و رضایت‌نامه‌ها را خودش تأیید می‌کند. تا آن زمان پیامک یادآوری برایش فرستاده نمی‌شود.</p>
+      <div className="row"><button className="primary">ثبت مراجع</button><button type="button" className="link" onClick={onCancel}>انصراف</button></div>
+      {error && <p className="error" role="alert">{error}</p>}
+    </form>
   );
 }
 
@@ -329,7 +375,7 @@ export function TherapistsAdmin() {
   return (
     <section className="card span2">
       <h3>درمانگران</h3>
-      <table>
+      <DataTable>
         <thead><tr><th>نام</th><th>نمایش به مراجع</th><th>پذیرش مراجع جدید</th><th>مدت جلسه (دقیقه)</th><th>هزینه (تومان)</th></tr></thead>
         <tbody>
           {list.map((t) => (
@@ -343,7 +389,7 @@ export function TherapistsAdmin() {
             </tr>
           ))}
         </tbody>
-      </table>
+      </DataTable>
       {error && <p className="error" role="alert">{error}</p>}
     </section>
   );

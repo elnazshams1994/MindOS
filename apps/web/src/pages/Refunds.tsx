@@ -1,8 +1,11 @@
+import { DataTable } from '../components/DataTable';
 import { useCallback, useEffect, useState } from 'react';
 import { request } from '../lib/api';
 import { fmtDateTime, fmtToman } from '../lib/format';
+import { today } from '../lib/jalali';
+import { methodLabel, ownerLabel, type Register } from './CashDesk';
 
-interface Row { id: string; amountRials: number; providerRef: string | null; paidAt: string | null; duplicate: boolean; appointmentStart: string; cancelReason: string | null;
+interface Row { id: string; amountRials: number; method: string; providerRef: string | null; paidAt: string | null; duplicate: boolean; appointmentStart: string; cancelReason: string | null;
   lateCancellation: boolean; firstName: string | null; lastName: string | null; decision: 'refunded' | 'kept' | null; refundRef: string | null; decidedAt: string | null }
 
 const why = (r: Row) => r.duplicate ? 'پرداخت تکراری' : r.cancelReason === 'payment_timeout' ? 'پرداخت پس از پایان مهلت'
@@ -12,14 +15,19 @@ const why = (r: Row) => r.duplicate ? 'پرداخت تکراری' : r.cancelReas
 export function Refunds() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [refs, setRefs] = useState<Record<string, string>>({});
+  const [registers, setRegisters] = useState<Register[]>([]);
+  const [from, setFrom] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
-  const load = useCallback(async () => setRows(await request<Row[]>('GET', '/clinic/refunds')), []);
+  const load = useCallback(async () => {
+    setRows(await request<Row[]>('GET', '/clinic/refunds'));
+    setRegisters((await request<Register[]>('GET', `/desk/registers?from=${today()}&to=${today()}`)).filter((r) => !r.closedAt));
+  }, []);
   useEffect(() => { load().catch((e) => setError(e.message)); }, [load]);
   const decide = async (r: Row, decision: 'refunded' | 'kept') => {
     if (!confirm(decision === 'refunded' ? `ثبت شود که ${fmtToman(r.amountRials)} به مراجع برگشته است؟ این ثبت قابل تغییر نیست.` : 'ثبت شود که این مبلغ بازگردانده نمی‌شود؟ این ثبت قابل تغییر نیست.')) return;
     setError(''); setMsg('');
-    try { await request('POST', `/clinic/refunds/${r.id}`, { decision, reference: refs[r.id]?.trim() || undefined }); await load(); setMsg('ثبت شد.'); }
+    try { await request('POST', `/clinic/refunds/${r.id}`, { decision, reference: refs[r.id]?.trim() || undefined, fromRegisterId: (decision === 'refunded' && from[r.id]) || undefined }); await load(); setMsg('ثبت شد.'); }
     catch (e) { setError((e as Error).message); }
   };
   const open = rows?.filter((r) => !r.decision) ?? [], done = rows?.filter((r) => r.decision) ?? [];
@@ -38,10 +46,15 @@ export function Refunds() {
           <ul className="refund-list">{open.map((r) => (
             <li key={r.id}>
               <div className="row between"><b>{[r.firstName, r.lastName].filter(Boolean).join(' ') || 'مراجع'}</b><b>{fmtToman(r.amountRials)}</b></div>
-              <p className="small muted">{why(r)} · نوبت {fmtDateTime(r.appointmentStart)} · تراکنش <span dir="ltr">{r.providerRef ?? '—'}</span></p>
+              <p className="small muted">{why(r)} · {methodLabel[r.method] ?? 'آنلاین'} · نوبت {fmtDateTime(r.appointmentStart)} · تراکنش <span dir="ltr">{r.providerRef ?? '—'}</span></p>
               <div className="refund-actions">
                 <label className="small">شماره‌ی پیگیری بازپرداخت (اختیاری)
                   <input dir="ltr" maxLength={80} value={refs[r.id] ?? ''} onChange={(e) => setRefs({ ...refs, [r.id]: e.target.value })} /></label>
+                {registers.length > 0 && <label className="small">محل بازپرداخت
+                  <select value={from[r.id] ?? ''} onChange={(e) => setFrom({ ...from, [r.id]: e.target.value })}>
+                    <option value="">خارج از صندوق (کارت یا درگاه)</option>
+                    {registers.map((g) => <option key={g.id} value={g.id}>نقد از صندوق {ownerLabel(g)}</option>)}
+                  </select></label>}
                 <button className="primary" onClick={() => decide(r, 'refunded')}>برگردانده شد</button><button className="secondary" onClick={() => decide(r, 'kept')}>بازگشت ندارد</button>
               </div>
             </li>
@@ -53,14 +66,14 @@ export function Refunds() {
       {done.length > 0 && (
         <section className="card span2">
           <h3>ثبت‌شده‌ها</h3>
-          <table>
+          <DataTable>
             <thead><tr>{head}<th>نتیجه</th></tr></thead>
             <tbody>{done.map((r) => (
               <tr key={r.id}>{cells(r)}
                 <td>{r.decision === 'refunded' ? 'برگردانده شد' : 'بازگشت ندارد'}{r.refundRef && <> · <span dir="ltr">{r.refundRef}</span></>}<br /><span className="small muted">{fmtDateTime(r.decidedAt!)}</span></td>
               </tr>
             ))}</tbody>
-          </table>
+          </DataTable>
         </section>
       )}
     </>

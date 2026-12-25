@@ -1,3 +1,4 @@
+import { PatientPayments } from './PatientPayments';
 import { useEffect, useState } from 'react';
 import { PushSettings } from '../components/PushSettings';
 import { Icon, type IconName } from '../components/Icon';
@@ -48,6 +49,10 @@ export function PatientShell() {
             <span className="pill"><Icon name={t.icon} /></span>{t.label}
           </button>
         ))}
+        {/* The bottom bar on a phone has room for five; there, payments open from the home and sessions pages. */}
+        <button className={'nav-wide' + (path === '/payments' ? ' active' : '')} onClick={() => navigate('/payments')} aria-current={path === '/payments' ? 'page' : undefined}>
+          <span className="pill"><Icon name="card" /></span>پرداخت‌ها
+        </button>
         <p className="nav-help">در شرایط اضطراری<br /><a href="tel:123">۱۲۳</a> اورژانس اجتماعی · <a href="tel:115">۱۱۵</a> اورژانس</p>
       </nav>
       <main className={'content' + (wide.includes(path) ? ' wide-page' : '')}>
@@ -55,6 +60,7 @@ export function PatientShell() {
           : path === '/' ? <PatientHome overview={overview} />
           : path === '/request' ? <TherapyRequestWizard />
           : path === '/appointments' ? <PatientAppointments />
+          : path === '/payments' ? <PatientPayments />
           : path === '/therapists' ? <TherapistDirectory />
           : path === '/contact' ? <ClinicContact />
           : path === '/forms/intake' ? <IntakeFormPage />

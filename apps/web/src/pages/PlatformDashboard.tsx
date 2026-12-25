@@ -1,3 +1,4 @@
+import { DataTable } from '../components/DataTable';
 import { useCallback, useEffect, useState } from 'react';
 import { Icon, type IconName } from '../components/Icon';
 import { request } from '../lib/api';
@@ -211,7 +212,7 @@ function SupportView({ d, h, go }: { d: Support; h: Health; go: Go }) {
       <section className="card span2">
         <div className="row between"><h3>کلینیک‌های دارای مشکل فنی</h3><button className="link" onClick={() => go('tenants')}>همه‌ی کلینیک‌ها</button></div>
         {d.trouble.length === 0 ? <p className="muted small">در هیچ‌کدام از {num(d.clinicCount)} کلینیک مشکل فنی ثبت نشده است.</p> : (
-          <table>
+          <DataTable>
             <thead><tr><th>کلینیک</th><th>پیام ناموفق (۲۴ ساعت)</th><th>پردازش ناموفق (۷ روز)</th><th>هشدار باز</th><th /></tr></thead>
             <tbody>
               {d.trouble.map((c) => (
@@ -222,7 +223,7 @@ function SupportView({ d, h, go }: { d: Support; h: Health; go: Go }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </DataTable>
         )}
       </section>
     </>
