@@ -341,11 +341,11 @@ function HomeworkVoice({ path, initial, onSent }: { path: string; initial?: Blob
     try { await uploadVoice(path, voice); setVoice(null); await onSent(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   return (
-    <>
+    <div className="hw-voice">
       <VoiceRecorder value={voice} onChange={setVoice} disabled={busy} />
       {voice && <button type="button" className="primary" disabled={busy} onClick={send}>{busy ? 'در حال ارسال…' : 'ارسال توضیح صوتی'}</button>}
       {error && <p className="error small" role="alert">{error}</p>}
-    </>
+    </div>
   );
 }
 
@@ -377,19 +377,26 @@ function HomeworkAdmin({ d, run, writable }: { d: CaseData; run: Run; writable: 
   return (
     <>
       {writable && (
-        <form className="card" onSubmit={assign}>
+        <form className="card hw-form" onSubmit={assign}>
           <div className="segmented">
             <button type="button" className={f.kind === 'text' ? 'on' : ''} onClick={() => setF({ ...f, kind: 'text' })}>متنی</button>
             <button type="button" className={f.kind === 'checklist' ? 'on' : ''} onClick={() => setF({ ...f, kind: 'checklist' })}>چک‌لیست</button>
           </div>
           <input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="عنوان تمرین" required maxLength={300} />
           <textarea rows={2} value={f.instructions} onChange={(e) => setF({ ...f, instructions: e.target.value })} placeholder="توضیحات" maxLength={4000} />
-          <VoiceRecorder value={voice} onChange={setVoice} disabled={busy} onActive={setRecording} />
           {f.kind === 'checklist' && <ChecklistEditor items={f.items} onChange={(items) => setF({ ...f, items })} />}
-          <label htmlFor="hwdue">مهلت (اختیاری)</label>
-          <div className="date-time">
-            <DatePicker id="hwdue" label="مهلت تمرین" placeholder="بدون مهلت" clearable min={today()} value={f.due} onChange={(due) => setF({ ...f, due })} />
-            {f.due && <input type="time" aria-label="ساعت مهلت" value={f.dueTime} onChange={(e) => setF({ ...f, dueTime: e.target.value })} />}
+          <div className="hw-extras">
+            <div role="group" aria-labelledby="hwvoice">
+              <span id="hwvoice" className="hw-label">توضیح صوتی (اختیاری)</span>
+              <VoiceRecorder value={voice} onChange={setVoice} disabled={busy} onActive={setRecording} />
+            </div>
+            <div>
+              <label htmlFor="hwdue" className="hw-label">مهلت (اختیاری)</label>
+              <div className="date-time">
+                <DatePicker id="hwdue" label="مهلت تمرین" placeholder="بدون مهلت" clearable min={today()} value={f.due} onChange={(due) => setF({ ...f, due })} />
+                {f.due && <input type="time" aria-label="ساعت مهلت" value={f.dueTime} onChange={(e) => setF({ ...f, dueTime: e.target.value })} />}
+              </div>
+            </div>
           </div>
           <button className="primary" disabled={busy || recording}>{busy ? 'در حال ارسال…' : 'ارسال تمرین'}</button>
         </form>
@@ -406,18 +413,22 @@ function HomeworkAdmin({ d, run, writable }: { d: CaseData; run: Run; writable: 
           {h.response && <p className="pre card soft">{h.response}</p>}
           {h.feedback && <p className="small muted">بازخورد شما: {h.feedback}</p>}
           <AttachmentList items={h.attachments?.filter((a) => !isVoice(a))} />
-          {writable && <HomeworkVoice path={`/cases/${d.id}/homework/${h.id}/files`} initial={unsent[h.id]} onSent={() => run(async () => {})} />}
-          {writable && h.status !== 'cancelled' && (
-            <AttachButton path={`/cases/${d.id}/homework/${h.id}/files`} label="افزودن فایل راهنما" onDone={() => run(async () => {})} onError={(m) => alert(m)} />
-          )}
           {writable && h.status === 'submitted' && (
-            <div className="row">
+            <div className="row hw-review">
               <input value={feedback[h.id] ?? ''} onChange={(e) => setFeedback({ ...feedback, [h.id]: e.target.value })} placeholder="بازخورد (اختیاری)" maxLength={4000} />
               <button className="secondary" onClick={() => run(() => request('POST', `/cases/${d.id}/homework/${h.id}/review`, { feedback: feedback[h.id]?.trim() || null }))}>بازبینی شد</button>
             </div>
           )}
-          {writable && ['assigned', 'in_progress'].includes(h.status) &&
-            <button className="link" onClick={() => confirm('تمرین لغو شود؟') && run(() => request('POST', `/cases/${d.id}/homework/${h.id}/cancel`))}>لغو</button>}
+          {writable && (
+            <div className="hw-tools">
+              <HomeworkVoice path={`/cases/${d.id}/homework/${h.id}/files`} initial={unsent[h.id]} onSent={() => run(async () => {})} />
+              {h.status !== 'cancelled' && (
+                <AttachButton path={`/cases/${d.id}/homework/${h.id}/files`} label="افزودن فایل راهنما" onDone={() => run(async () => {})} onError={(m) => alert(m)} />
+              )}
+              {['assigned', 'in_progress'].includes(h.status) &&
+                <button type="button" className="secondary" onClick={() => confirm('تمرین لغو شود؟') && run(() => request('POST', `/cases/${d.id}/homework/${h.id}/cancel`))}><span className="with-icon"><Icon name="x" size={18} />لغو تمرین</span></button>}
+            </div>
+          )}
         </article>
       ))}
     </>

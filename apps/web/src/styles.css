@@ -505,3 +505,38 @@ tr.alert-critical td { color: var(--danger); font-weight: 600; }
 .option > input { flex: 1; min-width: 0; margin: 0; }
 .option > button.link { flex: none; min-width: 48px; min-height: 48px; margin: 0; color: var(--muted); }
 .date-time { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Homework: controls share the full width of the card, so no side carries all the weight. */
+.staff .hw-form .segmented { display: flex; align-self: stretch; }
+.hw-form .segmented button { flex: 1; }
+.hw-form .options > button.secondary, .hw-attach button, .homework > button.secondary { width: 100%; }
+.hw-extras { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 12px 16px; margin: 4px 0; }
+.hw-extras .hw-label { display: block; margin: 0 0 6px; font-size: .95rem; font-weight: 400; line-height: 1.7; }
+.hw-extras .voice, .hw-tools .voice { max-width: none; margin: 0; }
+.hw-extras .voice > button.secondary { width: 100%; margin: 0; }
+.hw-extras .date-field { flex: 1 1 176px; }
+.hw-extras .date-time input { flex: 1 1 110px; }
+/* The strip at the foot of a homework card: equal cells, parted by hairlines. */
+.hw-tools { display: flex; flex-wrap: wrap; border-top: 1px solid var(--line); margin-top: 16px; padding-top: 6px; }
+.hw-tools > * { flex: 1 1 0; min-width: 0; }
+.hw-tools > button.secondary, .hw-tools .voice > button.secondary { width: 100%; margin: 0; padding: 6px 8px; background: none; font-weight: 500; }
+.hw-tools > button.secondary:hover:not(:disabled), .hw-tools .voice > button.secondary:hover:not(:disabled) { background: var(--soft); }
+.hw-tools > button.secondary { position: relative; }
+.hw-tools > button.secondary::before { content: ''; position: absolute; inset-block: 12px; inset-inline-start: 0; border-inline-start: 1px solid var(--line); }
+/* While recording, or with a recording or an error to show, the voice cell takes a row of its own. */
+.hw-tools > .hw-voice:has(.row, .voice-player, .error) { flex-basis: 100%; padding: 6px 0 10px; }
+.hw-tools > .hw-voice:has(.row, .voice-player, .error) + input + button::before { display: none; }
+.hw-tools .voice .row, .hw-extras .voice .row { justify-content: space-between; }
+.hw-voice .voice-player, .hw-extras .voice-player { max-width: none; }
+.hw-voice > button.primary { width: 100%; }
+.hw-review { margin-top: 12px; }
+.hw-review > input { flex: 4 1 200px; min-width: 0; }
+.hw-review > button { flex: 1 0 auto; }
+.hw-attach { margin: 4px 0 12px; }
+.hw-card > textarea { width: 100%; }
+.hw-submit { display: flex; gap: 10px; margin-top: 8px; }
+.hw-submit button { flex: 1 1 0; margin: 0; padding: 0 12px; white-space: nowrap; }
+@media (max-width: 520px) {
+  .hw-tools .with-icon { flex-direction: column; gap: 2px; font-size: .82rem; line-height: 1.5; }
+  .hw-tools .hw-voice .row .with-icon { flex-direction: row; font-size: inherit; }
+}
+@media (max-width: 420px) { .hw-submit button { flex: 1 1 auto; } }

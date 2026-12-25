@@ -148,7 +148,7 @@ function HomeworkCard({ caseId, h, onChange, canEdit }: { caseId: string; h: Hom
     } catch (e) { setError((e as Error).message); }
   }
   return (
-    <article className="card">
+    <article className="card hw-card">
       <div className="row between"><strong>{h.title}</strong><span className="badge">{homeworkStatusLabel[h.status]}</span></div>
       {h.dueAt && <p className="small muted">مهلت: {fmtDateTime(h.dueAt)}{h.lateSubmission ? ' · با تأخیر ارسال شد' : ''}</p>}
       {h.instructions && <p className="pre">{h.instructions}</p>}
@@ -163,10 +163,10 @@ function HomeworkCard({ caseId, h, onChange, canEdit }: { caseId: string; h: Hom
       <AttachmentList items={h.attachments?.filter((a) => !isVoice(a))} />
       {editable ? (
         <>
-          <div className="row"><AttachButton path={`/my-care/${caseId}/homework/${h.id}/files`} label="افزودن فایل یا عکس" onDone={onChange} onError={setError} /></div>
+          <div className="hw-attach"><AttachButton path={`/my-care/${caseId}/homework/${h.id}/files`} label="افزودن فایل یا عکس" onDone={onChange} onError={setError} /></div>
           <label htmlFor={'r' + h.id}>یادداشت شما برای درمانگر (اختیاری)</label>
           <textarea id={'r' + h.id} rows={3} value={response} onChange={(e) => setResponse(e.target.value)} maxLength={4000} />
-          <div className="row">
+          <div className="hw-submit">
             <button className="secondary" onClick={() => save(false)}>ذخیره</button>
             <button className="primary" onClick={() => save(true)}>ارسال برای درمانگر</button>
           </div>
