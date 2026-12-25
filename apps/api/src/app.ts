@@ -25,6 +25,7 @@ import { privacyRoutes } from './modules/privacy/routes.ts';
 import { notificationRoutes } from './modules/notifications/routes.ts';
 import { paymentRoutes } from './modules/payments/routes.ts';
 import { deskRoutes } from './modules/desk/routes.ts';
+import { waitlistRoutes } from './modules/waitlist/routes.ts';
 import { schedulingRoutes } from './modules/scheduling/routes.ts';
 import { therapistRoutes } from './modules/therapists/routes.ts';
 
@@ -95,6 +96,7 @@ export async function buildApp(deps: Deps, opts: { logger?: boolean } = {}): Pro
       await api.register(schedulingRoutes);
       await api.register(paymentRoutes);
       await api.register(deskRoutes);
+      await api.register(waitlistRoutes);
       await api.register(notificationRoutes);
       await api.register(clinicalRoutes);
       await api.register(voiceRoutes);

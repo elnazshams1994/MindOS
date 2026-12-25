@@ -38,6 +38,14 @@ export const weekdayLabel = ['یکشنبه', 'دوشنبه', 'سه‌شنبه', 
 /** Persian week starts on Saturday (6). */
 export const weekdayOrder = [6, 0, 1, 2, 3, 4, 5];
 
+export const dayPartLabel: Record<string, string> = { morning: 'صبح (تا ۱۲)', afternoon: 'ظهر و بعدازظهر (۱۲ تا ۱۶)', evening: 'عصر (از ۱۶)' };
+/** When someone on the waiting list can come; empty lists mean any time. */
+export interface Preferences { weekdays: number[]; dayParts: string[]; mode: string }
+export const preferenceText = (p: Preferences) =>
+  [weekdayOrder.filter((d) => p.weekdays.includes(d)).map((d) => weekdayLabel[d]).join('، '),
+    Object.keys(dayPartLabel).filter((k) => p.dayParts.includes(k)).map((k) => dayPartLabel[k]).join('، '), modeLabel[p.mode]]
+    .filter(Boolean).join(' · ') || 'هر زمان';
+
 export interface Appointment {
   id: string; start: string; end: string; status: string; type: string; mode: string; paymentStatus: string;
   feeRials: number; paymentDueAt: string | null; lateCancellation: boolean; cancelReason?: string | null; therapistMembershipId: string; therapistName: string | null;
@@ -48,5 +56,5 @@ export interface Appointment {
 export interface Slot { start: string; end: string; mode: string }
 export interface Therapist {
   membershipId: string; displayName: string | null; title: string | null; bio: string | null; supportAreas: string[];
-  sessionModes: string[]; sessionFeeRials: number; sessionMinutes: number; isVisible?: boolean; acceptingNewPatients?: boolean;
+  sessionModes: string[]; sessionFeeRials: number; sessionMinutes: number; isVisible?: boolean; acceptingNewPatients?: boolean; linkCode?: string;
 }

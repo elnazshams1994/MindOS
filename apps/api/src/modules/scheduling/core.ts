@@ -250,6 +250,12 @@ export async function insertAppointment(
        values ($1, $2, null, 'pending_confirmation', $3, $4)`,
       [v.tenantId, id, v.createdBy, v.actorRole],
     );
+    // Whoever books (patient, first request or desk), the wait for this therapist is over.
+    await c.query(
+      `update waitlist_entries set status = 'booked'
+        where patient_membership_id = $1 and therapist_membership_id = $2 and status in ('waiting','notified')`,
+      [v.patientMembershipId, v.therapistMembershipId],
+    );
     return (await lockAppointment(c, id))!;
   } catch (e) {
     if ((e as { code?: string }).code === '23P01') {

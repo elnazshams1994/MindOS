@@ -30,7 +30,6 @@ const ScheduleQuery = z.object({
   to: z.string().datetime({ offset: true }),
 });
 const PatientSearch = z.object({ q: z.string().trim().min(2).max(40) });
-const WaitlistBody = z.object({ therapistMembershipId: z.string().uuid() });
 
 // L2 projection: time, type, mode, status, payment status, names. Never clinical content.
 const APPT_COLUMNS = `a.id, lower(a.period) as start, upper(a.period) as "end", a.status, a.appointment_type as type,
@@ -107,8 +106,6 @@ export async function schedulingRoutes(app: FastifyInstance) {
           paymentStatus: terms.paymentStatus, paymentDueAt: terms.paymentDueAt, createdBy: ctx.userId, actorRole: ctx.role,
         });
         await maybeConfirm(c, a, { userId: ctx.userId, role: ctx.role });
-        await c.query(`update waitlist_entries set status = 'booked' where patient_membership_id = $1 and therapist_membership_id = $2 and status in ('waiting','notified')`,
-          [ctx.membershipId, b.therapistMembershipId]);
         await audit(c, { tenantId: ctx.tenantId, actorUserId: ctx.userId, actorRole: ctx.role, action: 'appointment.book',
           resourceType: 'appointment', resourceId: a.id, result: 'success', correlationId: req.id, ip: req.ip });
         return a;
@@ -247,7 +244,13 @@ export async function schedulingRoutes(app: FastifyInstance) {
           const patient = await c.query(
             `select 1 from clinic_memberships where id = $1 and role = 'patient' and status in ('active','pending_consent')`, [b.patientMembershipId]);
           if (!patient.rowCount) throw Errors.notFound();
-          if (!therapist.accepting_new_patients) throw Errors.conflict('The therapist is not accepting new patients');
+          // A full therapist still takes people from their own waiting list; the therapist accepts or declines the request as usual.
+          if (!therapist.accepting_new_patients) {
+            const waiting = await c.query(
+              `select 1 from waitlist_entries where patient_membership_id = $1 and therapist_membership_id = $2 and status in ('waiting','notified')`,
+              [b.patientMembershipId, b.therapistMembershipId]);
+            if (!waiting.rowCount) throw Errors.conflict('The therapist is not accepting new patients');
+          }
           careId = (await c.query<{ id: string }>(
             `insert into care_relationships (tenant_id, patient_membership_id, therapist_membership_id, status, created_by)
              values ($1, $2, $3, 'pending', $4) returning id`,
@@ -293,44 +296,5 @@ export async function schedulingRoutes(app: FastifyInstance) {
         [q.replace(/[%_\\]/g, ''), phone],
       ));
     return ok(r.rows.map((x) => ({ ...x, phone: maskPhone(x.phone) })));
-  });
-
-  // ---- Waiting list ------------------------------------------------------------------------
-  app.post('/waitlist', { preHandler: requirePermission('waitlist.patient') }, async (req, reply) => {
-    const ctx = tenantCtx(req);
-    const b = parse(WaitlistBody, req.body);
-    const r = await withTx(deps.pool, ctx, async (c) => {
-      const t = await loadTherapist(c, b.therapistMembershipId);
-      if (!t || !t.is_visible || t.membership_status !== 'active') throw Errors.notFound();
-      return c.query<{ id: string }>(
-        `insert into waitlist_entries (tenant_id, patient_membership_id, therapist_membership_id)
-         values ($1, $2, $3) on conflict do nothing returning id`,
-        [ctx.tenantId, ctx.membershipId, b.therapistMembershipId],
-      );
-    });
-    reply.code(r.rows[0] ? 201 : 200);
-    return ok({ joined: true });
-  });
-
-  app.get('/waitlist/mine', { preHandler: requirePermission('waitlist.patient') }, async (req) => {
-    const ctx = tenantCtx(req);
-    const r = await withTx(deps.pool, ctx, (c) =>
-      c.query(
-        `select w.id, w.status, w.therapist_membership_id as "therapistMembershipId", tp.display_name as "therapistName"
-           from waitlist_entries w join therapist_profiles tp on tp.membership_id = w.therapist_membership_id
-          where w.patient_membership_id = $1 and w.status in ('waiting','notified') order by w.created_at`,
-        [ctx.membershipId],
-      ));
-    return ok(r.rows);
-  });
-
-  app.post('/waitlist/:id/cancel', { preHandler: requirePermission('waitlist.patient') }, async (req) => {
-    const ctx = tenantCtx(req);
-    const { id } = parse(IdParams, req.params);
-    const r = await withTx(deps.pool, ctx, (c) =>
-      c.query(`update waitlist_entries set status = 'cancelled' where id = $1 and patient_membership_id = $2 and status in ('waiting','notified')`,
-        [id, ctx.membershipId]));
-    if (!r.rowCount) throw Errors.notFound();
-    return ok({ id, status: 'cancelled' });
   });
 }

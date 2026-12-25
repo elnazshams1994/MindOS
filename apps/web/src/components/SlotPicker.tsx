@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { request } from '../lib/api';
 import { dayKey, fmtDay, fmtTime, modeLabel, type Slot } from '../lib/format';
 import { MonthCalendar } from './DatePicker';
+import { WaitlistForm } from './WaitlistForm';
 
 /** Month calendar (only days with a free slot are active) + time buttons. Only server-computed slots can be picked. */
 export function SlotPicker({ therapistId, modes, onPick, busy, waitlist }: {
@@ -14,7 +15,6 @@ export function SlotPicker({ therapistId, modes, onPick, busy, waitlist }: {
   const [day, setDay] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [joined, setJoined] = useState(false);
-  const join = () => request('POST', '/waitlist', { therapistMembershipId: therapistId }).then(() => setJoined(true)).catch((e) => setError(e.message));
 
   useEffect(() => {
     setSlots(null); setError('');
@@ -43,7 +43,7 @@ export function SlotPicker({ therapistId, modes, onPick, busy, waitlist }: {
       {slots?.length === 0 && <p className="muted">در دو هفته آینده زمان خالی وجود ندارد.</p>}
       {waitlist && slots?.length === 0 && (joined
         ? <p className="ok" role="status">در لیست انتظار هستید. اگر نوبتی خالی شود خبر می‌دهیم.</p>
-        : <button type="button" className="secondary" onClick={join}>اگر نوبتی خالی شد خبرم کنید</button>)}
+        : <WaitlistForm therapistId={therapistId} modes={modes} onJoined={() => setJoined(true)} />)}
       {day && days.length > 0 && (
         <>
           <MonthCalendar label="روز جلسه" value={day} onChange={setDay} min={days[0]![0]} max={days[days.length - 1]![0]} enabled={(d) => days.some(([k]) => k === d)} />

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { canEnterVoice } from './PatientCare';
 import { WeekGrid } from '../components/WeekGrid';
 import { SlotPicker } from '../components/SlotPicker';
+import { WaitlistForm } from '../components/WaitlistForm';
 import { DatePicker } from '../components/DatePicker';
 import { midnight, today } from '../lib/jalali';
 import { request, type ApiError } from '../lib/api';
@@ -271,6 +272,7 @@ export function DeskBooking() {
   const [patient, setPatient] = useState<PatientHit | null>(null);
   const [therapists, setTherapists] = useState<Therapist[]>([]);
   const [therapist, setTherapist] = useState('');
+  const [queueing, setQueueing] = useState(false);
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
   useEffect(() => { request<Therapist[]>('GET', '/therapists').then(setTherapists).catch((e) => setError(e.message)); }, []);
@@ -289,7 +291,10 @@ export function DeskBooking() {
     } catch (err) { setError((err as Error).message); }
   }
   const name = (h: PatientHit) => [h.firstName, h.lastName].filter(Boolean).join(' ') || 'بدون نام';
-  const others = therapists.filter((t) => t.acceptingNewPatients !== false && !patient?.therapists.some((p) => p.membershipId === t.membershipId));
+  const fresh = therapists.filter((t) => !patient?.therapists.some((p) => p.membershipId === t.membershipId));
+  const others = fresh.filter((t) => t.acceptingNewPatients !== false);
+  const full = fresh.filter((t) => t.acceptingNewPatients === false);
+  const onlyQueue = full.some((t) => t.membershipId === therapist);
   const modes = therapists.find((t) => t.membershipId === therapist)?.sessionModes ?? ['in_person'];
 
   return (
@@ -313,13 +318,18 @@ export function DeskBooking() {
         <>
           <p><strong>{name(patient)}</strong> <button className="link" onClick={() => setPatient(null)}>تغییر</button></p>
           <label htmlFor="desk-therapist">درمانگر</label>
-          <select id="desk-therapist" value={therapist} onChange={(e) => { setTherapist(e.target.value); setMsg(''); }}>
+          <select id="desk-therapist" value={therapist} onChange={(e) => { setTherapist(e.target.value); setQueueing(false); setMsg(''); }}>
             <option value="">انتخاب کنید</option>
             {patient.therapists.length > 0 && <optgroup label="درمانگران فعلی">{patient.therapists.map((t) => <option key={t.membershipId} value={t.membershipId}>{t.name ?? 'درمانگر'}</option>)}</optgroup>}
             {others.length > 0 && <optgroup label="جلسه‌ی اول با">{others.map((t) => <option key={t.membershipId} value={t.membershipId}>{t.displayName ?? 'درمانگر'}</option>)}</optgroup>}
+            {full.length > 0 && <optgroup label="ظرفیت پر؛ فقط لیست انتظار">{full.map((t) => <option key={t.membershipId} value={t.membershipId}>{t.displayName ?? 'درمانگر'}</option>)}</optgroup>}
           </select>
-          {therapist && !known && <p className="small muted">این جلسه‌ی اول با این درمانگر است و پس از پذیرش او قطعی می‌شود.</p>}
-          {therapist && <SlotPicker key={therapist} therapistId={therapist} modes={modes} onPick={book} />}
+          {therapist && !known && !onlyQueue && <p className="small muted">این جلسه‌ی اول با این درمانگر است و پس از پذیرش او قطعی می‌شود.</p>}
+          {therapist && !onlyQueue && <SlotPicker key={therapist} therapistId={therapist} modes={modes} onPick={book} />}
+          {therapist && (onlyQueue || queueing
+            ? <WaitlistForm key={`q-${therapist}`} therapistId={therapist} modes={modes} patientId={patient.membershipId}
+                onJoined={() => { setMsg(`${name(patient)} در لیست انتظار قرار گرفت.`); setTherapist(''); setQueueing(false); }} />
+            : <button className="link" onClick={() => setQueueing(true)}>زمان مناسبی نیست؛ افزودن به لیست انتظار</button>)}
         </>
       )}
       {msg && <p className="ok" role="status">{msg}</p>}

@@ -463,18 +463,19 @@ export function ClinicContact() {
   );
 }
 
-/** Gentle 3-step request: what kind of support → how → who & when. */
-export function TherapyRequestWizard() {
+/** Gentle 3-step request: what kind of support → how → who & when. With `preset` the therapist is already chosen (their own link). */
+export function TherapyRequestWizard({ preset, onBack }: { preset?: Therapist; onBack?: () => void }) {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [areas, setAreas] = useState<string[]>([]);
   const [mode, setMode] = useState<'in_person' | 'online' | 'any'>('any');
   const [requestId, setRequestId] = useState('');
   const [matches, setMatches] = useState<Therapist[]>([]);
-  const [chosen, setChosen] = useState<Therapist | null>(null);
+  const [chosen, setChosen] = useState<Therapist | null>(preset ?? null);
   const [result, setResult] = useState<{ paymentStatus: string } | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
+  const steps = preset ? [1, 3] : [1, 2, 3];
   const toggle = (a: string) => setAreas((cur) => cur.includes(a) ? cur.filter((x) => x !== a) : cur.length < 3 ? [...cur, a] : cur);
 
   async function submit() {
@@ -498,8 +499,8 @@ export function TherapyRequestWizard() {
   return (
     <section>
       {step < 4 && (
-        <div className="wizard-steps" role="progressbar" aria-valuemin={1} aria-valuemax={3} aria-valuenow={step} aria-label={`قدم ${fa(step)} از ${fa(3)}`}>
-          {[1, 2, 3].map((n) => <i key={n} className={n <= step ? 'on' : ''} />)}
+        <div className="wizard-steps" role="progressbar" aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={steps.indexOf(step) + 1} aria-label={`قدم ${fa(steps.indexOf(step) + 1)} از ${fa(steps.length)}`}>
+          {steps.map((n) => <i key={n} className={n <= step ? 'on' : ''} />)}
         </div>
       )}
       {step === 1 && (
@@ -511,7 +512,8 @@ export function TherapyRequestWizard() {
               <button key={k} className={'chip' + (areas.includes(k) ? ' on' : '')} aria-pressed={areas.includes(k)} onClick={() => toggle(k)}>{v}</button>
             ))}
           </div>
-          <button className="primary" disabled={areas.length === 0} onClick={() => setStep(2)}>ادامه</button>
+          <button className="primary" disabled={areas.length === 0 || busy} onClick={() => (preset ? submit() : setStep(2))}>ادامه</button>
+          {onBack && <button className="link" onClick={onBack}>بازگشت</button>}
         </>
       )}
       {step === 2 && (
@@ -547,7 +549,7 @@ export function TherapyRequestWizard() {
           <h2>زمان جلسه اول با {chosen.displayName}</h2>
           <SlotPicker waitlist therapistId={chosen.membershipId}
             modes={mode === 'any' ? chosen.sessionModes : [mode]} onPick={pick} busy={busy} />
-          <button className="link" onClick={() => setChosen(null)}>انتخاب درمانگر دیگر</button>
+          {preset ? <button className="link" onClick={onBack}>بازگشت</button> : <button className="link" onClick={() => setChosen(null)}>انتخاب درمانگر دیگر</button>}
         </>
       )}
       {step === 4 && result && (
