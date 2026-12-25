@@ -66,7 +66,7 @@ export function PatientMemory() {
   const load = useCallback(async () => { if (id) setData(await request<MyCare>('GET', `/my-care/${id}`)); }, [id]);
   useEffect(() => { load().catch((e) => setError(e.message)); }, [load]);
 
-  if (cases === null) return null;
+  const loading = <p className="muted" role="status">در حال بارگذاری…</p>;
   const memory = data ? [...data.memory].sort((a, b) => b.sessionStart.localeCompare(a.sessionStart)) : [];
   const openHomework = data?.homework.filter((h) => h.status === 'assigned' || h.status === 'in_progress').length ?? 0;
   return (
@@ -78,10 +78,11 @@ export function PatientMemory() {
           <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)}>{v}{k === 'homework' && openHomework > 0 ? ` (${fa(openHomework)})` : ''}</button>
         ))}
       </div>
-      {tab === 'notes' ? <PrivateNotes /> : cases.length === 0 ? <NoCare /> : (
+      {tab === 'notes' ? <PrivateNotes /> : cases === null ? loading : cases.length === 0 ? <NoCare /> : (
         <>
           <CasePicker cases={cases} value={id!} onChange={setCaseId} />
           {error && <p className="error" role="alert">{error}</p>}
+          {!data && !error && loading}
           {data && tab === 'path' && (
             <>
               {data.goals.some((g) => g.status === 'active') && (
