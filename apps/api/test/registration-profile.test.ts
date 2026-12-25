@@ -1,4 +1,5 @@
 // Sign-up completion: required and optional profile fields after the consents. All data is synthetic.
+import { birthYearAllowed } from '../src/modules/identity/routes.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PROFILE, activeCare, activeMembershipId, api, makeApp, newPatient, setupTherapist, type TestCtx } from './helpers.ts';
 
@@ -32,6 +33,15 @@ describe('registration profile', () => {
       expect(r.json().error.details[0].field).toBe(field);
     }
     expect(await pending(p)).toBe(true);
+  });
+
+  it('the birth year must give an age from 5 to 100, by the Jalali year', () => {
+    const allowed = (jalali: number, now: string) => birthYearAllowed(jalali + 621, new Date(now));
+    // 1405, including the winter months when the Gregorian year is already 2027.
+    for (const now of ['2026-12-25T09:00:00Z', '2027-02-01T09:00:00Z']) {
+      expect([1304, 1305, 1400, 1401, 1405, 1406].map((y) => allowed(y, now))).toEqual([false, true, true, false, false, false]);
+    }
+    expect(allowed(1401, '2027-04-01T09:00:00Z')).toBe(true); // 1406
   });
 
   it('optional fields may be left out, are stored when given, and can be cleared', async () => {

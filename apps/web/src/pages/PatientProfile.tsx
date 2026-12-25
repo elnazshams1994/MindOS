@@ -20,6 +20,8 @@ export const genderLabel: Record<string, string> = { female: 'زن', male: 'مر
 // The API stores the Gregorian year in which the Jalali birth year starts; the age is derived, so it never goes stale.
 const OFFSET = 621;
 const thisYear = () => jParts(today()).y;
+// Patient age limits; the API enforces the same ones (identity/routes.ts).
+const MIN_AGE = 5, MAX_AGE = 100;
 export const ageOf = (birthYear: number) => thisYear() - (birthYear - OFFSET);
 const latin = (s: string) => s.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
 
@@ -44,7 +46,9 @@ export function ProfileForm({ submitLabel, onSaved }: { submitLabel: string; onS
   if (!f) return error ? <p className="error" role="alert">{error}</p> : <p className="muted" role="status">در حال بارگذاری…</p>;
 
   const year = /^\d{4}$/.test(f.year) ? Number(f.year) : null;
-  const yearOk = year !== null && year >= 1300 && year <= thisYear();
+  const minYear = thisYear() - MAX_AGE, maxYear = thisYear() - MIN_AGE;
+  const yearOk = year !== null && year >= minYear && year <= maxYear;
+  const yearRange = `سال تولد باید بین ${toPersianDigits(minYear)} تا ${toPersianDigits(maxYear)} باشد.`;
   const set = (k: keyof Fields) => (e: { target: { value: string } }) => { setSaved(false); setF({ ...f, [k]: e.target.value }); };
 
   async function save(e: FormEvent) {
@@ -54,7 +58,7 @@ export function ProfileForm({ submitLabel, onSaved }: { submitLabel: string; onS
     if (!body.firstName || !body.lastName || !body.occupation || !body.education || !body.maritalStatus) {
       setError('لطفاً همه‌ی موارد الزامی را کامل کنید.'); return;
     }
-    if (!yearOk) { setError('سال تولد را چهاررقمی و شمسی وارد کنید؛ مثلاً ۱۳۷۰.'); return; }
+    if (!yearOk) { setError(yearRange); document.getElementById('pf-year')?.focus(); return; }
     setBusy(true);
     try {
       await request('PUT', '/patient/profile', { ...body, birthYear: year! + OFFSET });
@@ -88,8 +92,11 @@ export function ProfileForm({ submitLabel, onSaved }: { submitLabel: string; onS
         <div>
           <label htmlFor="pf-year">سال تولد (شمسی)</label>
           <input id="pf-year" inputMode="numeric" value={toPersianDigits(f.year)} placeholder="مثلاً ۱۳۷۰" required aria-describedby="pf-age"
+            aria-invalid={(year !== null && !yearOk) || undefined}
             onChange={(e) => set('year')({ target: { value: latin(e.target.value).replace(/\D/g, '').slice(0, 4) } })} />
-          <span id="pf-age" className="small muted" aria-live="polite">{yearOk ? `سن: ${toPersianDigits(thisYear() - year!)} سال` : ''}</span>
+          <span id="pf-age" className={year !== null && !yearOk ? 'small error' : 'small muted'} aria-live="polite">
+            {yearOk ? `سن: ${toPersianDigits(thisYear() - year!)} سال` : year !== null ? yearRange : ''}
+          </span>
         </div>
         {text('occupation', 'شغل', 80, true, 'organization-title')}
         {choice('education', 'تحصیلات', educationLabel, true)}

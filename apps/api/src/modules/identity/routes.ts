@@ -4,17 +4,26 @@ import { requireAuth, requirePermission, tenantCtx } from '../../lib/authz.ts';
 import { withTx } from '../../lib/db.ts';
 import { Errors } from '../../lib/errors.ts';
 import { ok, parse } from '../../lib/http.ts';
+import { monthKey } from '../../lib/jalali.ts';
 import { audit } from '../audit/audit.ts';
 
 const SelectMembershipBody = z.object({ membershipId: z.string().uuid() });
 const SlugParams = z.object({ slug: z.string().regex(/^[a-z0-9-]{3,40}$/) });
 const Required = (max: number) => z.string().trim().min(1).max(max);
 const Optional = (max: number) => z.string().trim().max(max).nullish().transform((v) => v || null);
+/** Patient age limits, in Jalali years (also in the web form, PatientProfile.tsx). */
+const MIN_AGE = 5, MAX_AGE = 100;
+/** birthYear is the Gregorian year in which the Jalali birth year starts (Jalali + 621). */
+export function birthYearAllowed(birthYear: number, now = new Date()) {
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran' }).format(now);
+  const age = Number(monthKey(day, 'jalali').slice(0, 4)) - (birthYear - 621);
+  return age >= MIN_AGE && age <= MAX_AGE;
+}
 /** Registration profile. The required part is the same at sign-up and on later edits, so it cannot be emptied again. */
 const ProfileBody = z.object({
   firstName: Required(80),
   lastName: Required(80),
-  birthYear: z.number().int().min(1900).refine((y) => y <= new Date().getFullYear(), 'in the future'),
+  birthYear: z.number().int().refine((y) => birthYearAllowed(y), 'out of range'),
   occupation: Required(80),
   education: z.enum(['below_diploma', 'diploma', 'associate', 'bachelor', 'master', 'doctorate', 'seminary', 'other']),
   maritalStatus: z.enum(['single', 'married', 'divorced', 'widowed']),
