@@ -1,7 +1,7 @@
 // Reception and cash desk: walk-in patients, first session at the desk, receipts, registers, isolation.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
-  MANAGER_A, MANAGER_B, activeCare, api, idem, loginAs, makeApp, newPatient, newPhone, newStaff, setupTherapist, slots, type Session, type TestCtx,
+  MANAGER_A, MANAGER_B, PROFILE, acceptConsents, activeCare, api, idem, loginAs, makeApp, newPatient, newPhone, newStaff, setupTherapist, slots, type Session, type TestCtx,
 } from './helpers.ts';
 
 const FEE = 5_000_000;
@@ -44,6 +44,21 @@ describe('walk-in patients', () => {
     expect(found.json().data).toHaveLength(1);
     const p = await loginAs(t, phone, 'patient');
     expect((await api(t, p).get('/appointments/mine')).json().error.code).toBe('CONSENT_REQUIRED');
+  });
+
+  it('after the consents a walk-in completes the registration profile, with the name already filled in', async () => {
+    const phone = newPhone();
+    await walkIn(desk, phone);
+    const p = await loginAs(t, phone, 'patient');
+    await acceptConsents(t, p);
+    expect((await api(t, p).get('/me')).json().data.activeMembership).toMatchObject({ status: 'active', profilePending: true });
+    expect((await api(t, p).get('/appointments/mine')).json().error.code).toBe('PROFILE_REQUIRED');
+    expect((await api(t, p).get('/patient/profile')).json().data).toMatchObject({ firstName: 'سارا', lastName: 'آزمایشی', birthYear: null });
+    expect((await api(t, p).put('/patient/profile', PROFILE)).statusCode).toBe(200);
+    expect((await api(t, p).get('/appointments/mine')).statusCode).toBe(200);
+    // Registering the same number again at the desk does not reopen the step.
+    expect((await walkIn(desk, phone)).statusCode).toBe(200);
+    expect((await api(t, p).get('/appointments/mine')).statusCode).toBe(200);
   });
 
   it('only the desk may register patients or use a register; a suspended account is refused', async () => {
