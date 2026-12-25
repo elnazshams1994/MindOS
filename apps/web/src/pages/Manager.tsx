@@ -214,7 +214,7 @@ export function Reports() {
           <p className="small muted">{fullDate(r.from)} تا {fullDate(r.to)}</p>
           {r.rows.length === 0 ? <p className="muted">در این بازه داده‌ای نیست.</p> : (
             <table>
-              <thead><tr>{r.columns.map((c) => <th key={c.key}>{c.label}</th>)}</tr></thead>
+              <thead><tr>{r.columns.map((c) => <th key={c.key}>{/* shown in tomans; the Excel file keeps rials */ c.label.replace('ریال', 'تومان')}</th>)}</tr></thead>
               <tbody>{r.rows.map((row, i) => <tr key={i}>{r.columns.map((c) => <td key={c.key}>{cell(c.key, row[c.key]!)}</td>)}</tr>)}</tbody>
             </table>
           )}

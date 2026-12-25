@@ -6,6 +6,7 @@ import { AppError, Errors } from '../../lib/errors.ts';
 import { ok, parse } from '../../lib/http.ts';
 import { idempotent } from '../../lib/idempotency.ts';
 import { audit, securityEvent } from '../audit/audit.ts';
+import { lockRegister } from '../desk/routes.ts';
 import { lockAppointment } from '../scheduling/core.ts';
 import { MockGateway } from './gateway.ts';
 import { loadMerchantId, settlePayment } from './settle.ts';
@@ -16,7 +17,10 @@ const AuthorityParams = z.object({ authority: z.string().regex(/^[A-Za-z0-9_-]{6
 const CallbackQuery = z.object({ authority: z.string().optional(), Authority: z.string().optional(), Status: z.string().optional() })
   .transform((q) => ({ authority: q.authority ?? q.Authority, cancelled: q.Status === 'NOK' }))
   .pipe(z.object({ authority: z.string().regex(/^[A-Za-z0-9_-]{6,80}$/), cancelled: z.boolean() }));
-const RefundBody = z.object({ decision: z.enum(['refunded', 'kept']), reference: z.string().trim().max(80).optional() });
+const RefundBody = z.object({ decision: z.enum(['refunded', 'kept']), reference: z.string().trim().max(80).optional(),
+  /** The open register the cash was handed back from; absent = refunded another way. */
+  fromRegisterId: z.string().uuid().optional() })
+  .refine((b) => !b.fromRegisterId || b.decision === 'refunded', 'fromRegisterId only with a refund');
 const MockComplete = z.object({ result: z.enum(['ok', 'cancel']) });
 
 export async function paymentRoutes(app: FastifyInstance) {
@@ -82,7 +86,7 @@ export async function paymentRoutes(app: FastifyInstance) {
   app.get('/clinic/refunds', { preHandler: requirePermission('clinic.payments.configure') }, async (req) => {
     const ctx = tenantCtx(req);
     const r = await withTx(deps.pool, ctx, (c) => c.query(
-      `select p.id, p.amount_rials::float8 as "amountRials", p.provider_ref as "providerRef", p.verified_at as "paidAt", p.duplicate,
+      `select p.id, p.amount_rials::float8 as "amountRials", p.provider as method, p.provider_ref as "providerRef", p.verified_at as "paidAt", p.duplicate,
               lower(a.period) as "appointmentStart", a.cancel_reason as "cancelReason", a.late_cancellation as "lateCancellation",
               pp.first_name as "firstName", pp.last_name as "lastName",
               p.refund_decision as decision, p.refund_ref as "refundRef", p.refund_decided_at as "decidedAt"
@@ -101,14 +105,23 @@ export async function paymentRoutes(app: FastifyInstance) {
       const found = await c.query<{ appointment_id: string }>(`select appointment_id from payments where id = $1 and tenant_id = $2`, [id, ctx.tenantId]);
       if (!found.rows[0]) throw Errors.notFound();
       const a = await lockAppointment(c, found.rows[0].appointment_id);
+      if (b.fromRegisterId) {
+        const reg = await lockRegister(c, b.fromRegisterId);
+        if (!reg) throw Errors.notFound();
+        if (!reg.open || !reg.today) throw new AppError(409, 'REGISTER_NOT_OPEN', 'The register is not open');
+      }
       const p = (await c.query<{ status: string; duplicate: boolean; decided: boolean; appointment_id: string }>(
         `select status, duplicate, refund_decision is not null as decided, appointment_id from payments where id = $1 for update`, [id])).rows[0]!;
       if (p.status !== 'paid' || p.decided || p.appointment_id !== a?.id || !(p.duplicate || a.status === 'cancelled')) throw Errors.conflict();
       await c.query(
-        `update payments set refund_decision = $2, refund_ref = $3, refund_decided_at = now(), refund_decided_by = $4,
+        `update payments set refund_decision = $2, refund_ref = $3, refund_decided_at = now(), refund_decided_by = $4, refund_register_id = $5,
                 status = case when $2 = 'refunded' then 'refunded' else status end where id = $1`,
-        [id, b.decision, b.reference ?? null, ctx.userId]);
-      if (b.decision === 'refunded' && !p.duplicate) await c.query(`update appointments set payment_status = 'refunded' where id = $1`, [a.id]);
+        [id, b.decision, b.reference ?? null, ctx.userId, b.fromRegisterId ?? null]);
+      if (b.decision === 'refunded' && !p.duplicate) {
+        // A split desk payment is refunded part by part: the appointment is "refunded" once nothing is left.
+        await c.query(`update appointments set payment_status = 'refunded' where id = $1
+                         and not exists (select 1 from payments where appointment_id = $1 and status = 'paid' and not duplicate)`, [a.id]);
+      }
       await audit(c, { tenantId: ctx.tenantId, actorUserId: ctx.userId, actorRole: ctx.role, action: 'payment.refund_decision',
         resourceType: 'payment', resourceId: id, result: 'success', correlationId: req.id, ip: req.ip, metadata: { decision: b.decision } });
     });

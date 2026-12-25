@@ -56,6 +56,11 @@ export async function loadTherapist(c: pg.PoolClient, membershipId: string): Pro
   return r.rows[0] ?? null;
 }
 
+/** The booking lead time protects therapists from last-minute online bookings; the desk may book the next free slot. */
+export function settingsFor(role: string, s: ClinicSettings): ClinicSettings {
+  return role === 'reception' || role === 'clinic_manager' ? { ...s, min_booking_lead_minutes: 0 } : s;
+}
+
 export interface Slot { start: string; end: string; mode: Mode }
 
 /**

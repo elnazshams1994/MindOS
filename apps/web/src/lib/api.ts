@@ -124,6 +124,11 @@ function messageFor(code: string | undefined, status: number): string {
     case 'GATEWAY_UNAVAILABLE': return 'درگاه پرداخت الان پاسخ نمی‌دهد. مبلغی کسر نشده است؛ چند دقیقه بعد دوباره امتحان کنید.';
     case 'INVALID_MFA': return 'کد درست نیست یا قبلاً استفاده شده است. کد بعدی را وارد کنید.';
     case 'MFA_REQUIRED': return 'ورود دومرحله‌ای منقضی شده است. صفحه را دوباره باز کنید و کد را وارد کنید.';
+    case 'REGISTER_NOT_OPEN': return 'صندوق امروز باز نیست. اول از بخش «صندوق» آن را باز کنید.';
+    case 'REGISTER_OLD': return 'صندوق روز قبل هنوز باز است. اول از بخش «صندوق» آن را ببندید.';
+    case 'REGISTER_NOTE_REQUIRED': return 'مبلغ شمرده‌شده با صندوق نمی‌خواند. دلیل مغایرت را بنویسید.';
+    case 'AMOUNT_TOO_HIGH': return 'مبلغ از مانده‌ی این نوبت بیشتر است.';
+    case 'FULL_AMOUNT_REQUIRED': return 'این نوبت منتظر پرداخت کامل است؛ کل مانده را یک‌جا ثبت کنید.';
     case 'GONE': return 'این لینک دیگر معتبر نیست.';
     case 'CONFLICT': return 'این عملیات قبلاً انجام شده است.';
     case 'NOT_FOUND': return 'موردی پیدا نشد.';
