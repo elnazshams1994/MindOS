@@ -1,3 +1,4 @@
+import { DataTable } from '../components/DataTable';
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { AuthCard } from '../components/AuthCard';
 import { Icon } from '../components/Icon';
@@ -71,7 +72,7 @@ export function PlatformStaff() {
     <>
       <section className="card span2">
         <h3>کارکنان پلتفرم</h3>
-        <table>
+        <DataTable>
           <thead><tr><th>شماره</th><th>نقش</th><th>وضعیت</th><th>ورود دومرحله‌ای</th><th>از تاریخ</th><th /></tr></thead>
           <tbody>
             {list.map((s) => (
@@ -86,7 +87,7 @@ export function PlatformStaff() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </DataTable>
       </section>
       <section className="card">
         <h3>افزودن همکار</h3>

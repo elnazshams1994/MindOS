@@ -64,6 +64,30 @@ export async function paymentRoutes(app: FastifyInstance) {
     });
   });
 
+  // The patient's own account: sessions with something left to pay, and every payment that was received.
+  // "Left to pay" follows the reception desk's rule: nothing for a cancelled or refunded session.
+  app.get('/payments/mine', { preHandler: requirePermission('payments.patient') }, async (req) => {
+    const ctx = tenantCtx(req);
+    const r = await withTx(deps.pool, ctx, (c) => c.query(
+      `select a.id as "appointmentId", lower(a.period) as start, upper(a.period) as end, a.status, a.mode, a.fee_rials::float8 as "feeRials",
+              case when a.status = 'cancelled' or a.payment_status = 'refunded' then 0
+                   else greatest(0, a.fee_rials - coalesce(p.paid, 0)) end::float8 as "dueRials",
+              a.status = 'pending_confirmation' and a.payment_status = 'pending' and coalesce(pc.is_enabled, false) as "payableOnline",
+              tp.display_name as "therapistName", coalesce(p.list, '[]') as payments
+         from appointments a
+         join therapist_profiles tp on tp.membership_id = a.therapist_membership_id
+         left join payment_configurations pc on pc.tenant_id = a.tenant_id
+         left join lateral (
+           select sum(x.amount_rials) filter (where x.status = 'paid' and not x.duplicate) as paid,
+                  json_agg(json_build_object('id', x.id, 'amountRials', x.amount_rials::float8, 'method', x.provider, 'reference', x.provider_ref,
+                    'paidAt', coalesce(x.verified_at, x.created_at), 'refunded', x.status = 'refunded', 'duplicate', x.duplicate, 'decision', x.refund_decision)) as list
+             from payments x where x.appointment_id = a.id and x.status in ('paid','refunded')) p on true
+        where a.tenant_id = $1 and a.patient_membership_id = $2
+          and (p.list is not null or (a.status <> 'cancelled' and a.payment_status <> 'refunded' and a.fee_rials > 0))
+        order by lower(a.period) desc limit 200`, [ctx.tenantId, ctx.membershipId]));
+    return ok(r.rows);
+  });
+
   // Gateway redirect target. The query string is attacker-controlled: the result is decided only by
   // server-to-server verification against the stored amount. Idempotent for repeated callbacks.
   app.get('/payments/callback', async (req, reply) => {

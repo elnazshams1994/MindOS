@@ -1,3 +1,4 @@
+import { DataTable } from '../components/DataTable';
 import { PatientFormsViewer } from './PreSessionForms';
 import { ReceivePayment, remainingRials, toman } from './CashDesk';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
@@ -114,7 +115,7 @@ export function ScheduleView({ desk, joinVoice }: { desk: boolean; joinVoice?: (
           {[...byDay.entries()].map(([k, list]) => (
             <div key={k}>
               <h4>{fmtDay(list[0]!.start)}</h4>
-              <table>
+              <DataTable className="agenda">
                 <tbody>
                   {list.map((a) => (
                     <tr key={a.id} className={a.status === 'cancelled' ? 'muted' : ''}>
@@ -127,7 +128,7 @@ export function ScheduleView({ desk, joinVoice }: { desk: boolean; joinVoice?: (
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </DataTable>
             </div>
           ))}
         </>
@@ -167,7 +168,7 @@ export function CareRequests() {
           {open === r.id && <PatientFormsViewer careId={r.id} />}
         </div>
       ))}
-      <p className="muted small">مراجعان فعال: {rows.filter((r) => r.status === 'active').length}</p>
+      <p className="muted small">مراجعان فعال: {rows.filter((r) => r.status === 'active').length.toLocaleString('fa-IR')}</p>
       {error && <p className="error" role="alert">{error}</p>}
     </section>
   );
@@ -244,13 +245,13 @@ export function TherapistProfileForm() {
       <p>زمینه‌های کاری</p>
       <div className="chips wrap">
         {Object.entries(supportAreaLabel).map(([k, v]) => (
-          <button type="button" key={k} className={'chip' + (f.supportAreas.includes(k) ? ' on' : '')} onClick={() => toggle('supportAreas', k)}>{v}</button>
+          <button type="button" key={k} className={'chip' + (f.supportAreas.includes(k) ? ' on' : '')} aria-pressed={f.supportAreas.includes(k)} onClick={() => toggle('supportAreas', k)}>{v}</button>
         ))}
       </div>
       <p>نوع جلسه</p>
       <div className="chips">
         {Object.entries(modeLabel).map(([k, v]) => (
-          <button type="button" key={k} className={'chip' + (f.sessionModes.includes(k) ? ' on' : '')} onClick={() => toggle('sessionModes', k)}>{v}</button>
+          <button type="button" key={k} className={'chip' + (f.sessionModes.includes(k) ? ' on' : '')} aria-pressed={f.sessionModes.includes(k)} onClick={() => toggle('sessionModes', k)}>{v}</button>
         ))}
       </div>
       <button className="primary" disabled={f.sessionModes.length === 0}>ذخیره</button>
@@ -374,7 +375,7 @@ export function TherapistsAdmin() {
   return (
     <section className="card span2">
       <h3>درمانگران</h3>
-      <table>
+      <DataTable>
         <thead><tr><th>نام</th><th>نمایش به مراجع</th><th>پذیرش مراجع جدید</th><th>مدت جلسه (دقیقه)</th><th>هزینه (تومان)</th></tr></thead>
         <tbody>
           {list.map((t) => (
@@ -388,7 +389,7 @@ export function TherapistsAdmin() {
             </tr>
           ))}
         </tbody>
-      </table>
+      </DataTable>
       {error && <p className="error" role="alert">{error}</p>}
     </section>
   );

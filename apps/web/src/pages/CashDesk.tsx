@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { DatePicker } from '../components/DatePicker';
 import { ApiError, request, toPersianDigits } from '../lib/api';
 import { fmtDateTime, fmtTime, type Appointment } from '../lib/format';
@@ -16,6 +16,10 @@ export interface Register {
 }
 /** Unlike fmtToman, zero is a real amount here, not "free". */
 export const toman = (rials: number) => `${new Intl.NumberFormat('fa-IR').format(Math.round(rials / 10))} تومان`;
+/** Bare amount for the ledger, whose header already says "toman". */
+const amount = (rials: number) => `${rials < 0 ? '−' : ''}${new Intl.NumberFormat('fa-IR').format(Math.abs(Math.round(rials / 10)))}`;
+/** Card-terminal numbers in Persian digits; a gateway code with letters stays as issued, so it can be searched. */
+export const refText = (ref: string) => /^\d+$/.test(ref) ? toPersianDigits(ref) : ref;
 export const methodLabel: Record<string, string> = { cash: 'نقد', card_terminal: 'کارت‌خوان' };
 export const ownerLabel = (r: Register) => `${r.ownerName} (${toPersianDigits(r.ownerPhoneEnd)})`;
 const nameOf = (e: { firstName: string | null; lastName: string | null }) => [e.firstName, e.lastName].filter(Boolean).join(' ') || 'مراجع';
@@ -70,46 +74,52 @@ export function ReceivePayment({ appointment: a, name, onDone, onCancel }: { app
   );
 }
 
-function Totals({ r }: { r: Register }) {
-  const rows: [string, number][] = [['موجودی اول', r.openingFloatRials], ['دریافت نقد', r.cashRials], ['دریافت کارت‌خوان', r.cardRials]];
-  if (r.cashRefundRials) rows.push(['بازپرداخت نقد', r.cashRefundRials]);
-  return (
-    <dl className="totals">
-      {rows.map(([l, v]) => <div key={l}><dt>{l}</dt><dd>{toman(v)}</dd></div>)}
-      <div className="sum"><dt>نقد مورد انتظار در صندوق</dt><dd>{toman(r.expectedCashRials)}</dd></div>
-    </dl>
-  );
-}
-
-function Entries({ r, onVoid }: { r: Register; onVoid?: (id: string, reason: string) => Promise<void> }) {
+/**
+ * The register as one page of a cash book: opening balance, every entry in its own column, then the balance under a
+ * double rule. The cash column adds up to the cash that must be in the drawer; voided entries stay, struck out.
+ */
+function CashBook({ r, onVoid }: { r: Register; onVoid?: (id: string, reason: string) => Promise<void> }) {
   const [voiding, setVoiding] = useState<string | null>(null);
   const [reason, setReason] = useState('');
-  if (!r.entries?.length) return <p className="muted">هنوز دریافتی ثبت نشده است.</p>;
+  const entries = [...(r.entries ?? [])].reverse(); // the API sends the newest first; a cash book reads downwards
   return (
-    <>
-      <table>
-        <thead><tr><th>ساعت</th><th>مراجع</th><th>روش</th><th>مبلغ</th><th>شماره‌ی پیگیری</th><th /></tr></thead>
-        <tbody>
-          {r.entries.map((e) => (
-            <tr key={e.kind + e.id}>
-              <td>{fmtTime(e.at)}</td><td>{nameOf(e)}</td>
-              <td>{e.kind === 'refund' ? 'بازپرداخت نقد' : methodLabel[e.method]}</td>
-              <td className={e.voided ? 'voided' : ''}>{e.kind === 'refund' && '− '}{toman(e.amountRials)}</td>
-              <td dir="ltr">{e.reference ?? '—'}</td>
-              <td>{e.voided ? <span className="small muted">باطل شد: {e.voidReason}</span>
-                : onVoid && e.voidable && <button className="link" onClick={() => { setVoiding(e.id); setReason(''); }}>ابطال</button>}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {voiding && onVoid && (
-        <form className="card soft" onSubmit={(ev) => { ev.preventDefault(); onVoid(voiding, reason).then(() => setVoiding(null)); }}>
-          <label htmlFor="void-reason">دلیل ابطال (این ثبت با دلیلش در صندوق می‌ماند)</label>
-          <input id="void-reason" value={reason} minLength={3} maxLength={200} required autoFocus onChange={(e) => setReason(e.target.value)} />
-          <div className="row"><button className="primary">باطل شود</button><button type="button" className="link" onClick={() => setVoiding(null)}>انصراف</button></div>
-        </form>
-      )}
-    </>
+    <table className="cashbook">
+      <thead><tr><th scope="col">ساعت</th><th scope="col">شرح</th><th scope="col">نقد <small>تومان</small></th><th scope="col">کارت‌خوان <small>تومان</small></th></tr></thead>
+      <tbody>
+        <tr className="opening"><td>{fmtTime(r.openedAt)}</td><td>موجودی اول</td><td>{amount(r.openingFloatRials)}</td><td /></tr>
+        {entries.length === 0 && <tr><td /><td colSpan={3} className="muted">هنوز دریافتی ثبت نشده است.</td></tr>}
+        {entries.map((e) => {
+          const cash = e.kind === 'refund' || e.method === 'cash';
+          const value = <td className={e.voided ? 'voided' : ''}>{amount(e.kind === 'refund' ? -e.amountRials : e.amountRials)}</td>;
+          return (
+            <Fragment key={e.kind + e.id}>
+              <tr>
+                <td>{fmtTime(e.at)}</td>
+                <td>
+                  <div className="entry">
+                    <span>{e.kind === 'refund' && 'بازپرداخت به '}{nameOf(e)}
+                      {e.reference && <small>پیگیری <bdi dir="ltr">{refText(e.reference)}</bdi></small>}
+                      {e.voided && <small>باطل شد: {e.voidReason}</small>}</span>
+                    {onVoid && e.voidable && !e.voided && voiding !== e.id && <button className="link" aria-label={`ابطال دریافت از ${nameOf(e)}`} onClick={() => { setVoiding(e.id); setReason(''); }}>ابطال</button>}
+                  </div>
+                </td>
+                {cash ? <>{value}<td /></> : <><td />{value}</>}
+              </tr>
+              {voiding === e.id && onVoid && (
+                <tr className="wide"><td colSpan={4}>
+                  <form onSubmit={(ev) => { ev.preventDefault(); onVoid(e.id, reason).then(() => setVoiding(null)); }}>
+                    <label htmlFor="void-reason">دلیل ابطال (این ثبت با دلیلش در صندوق می‌ماند)</label>
+                    <input id="void-reason" value={reason} minLength={3} maxLength={200} required autoFocus onChange={(ev) => setReason(ev.target.value)} />
+                    <div className="row"><button className="primary">باطل شود</button><button type="button" className="link" onClick={() => setVoiding(null)}>انصراف</button></div>
+                  </form>
+                </td></tr>
+              )}
+            </Fragment>
+          );
+        })}
+      </tbody>
+      <tfoot><tr><th scope="row" colSpan={2}>جمع <small>نقد با موجودی اول</small></th><td>{amount(r.expectedCashRials)}</td><td>{amount(r.cardRials)}</td></tr></tfoot>
+    </table>
   );
 }
 
@@ -176,18 +186,17 @@ export function CashDesk({ manager }: { manager: boolean }) {
         </section>
       )}
       {current && (
-        <>
-          <section className="card span2">
-            <h3>{current.isToday ? 'صندوق امروز من' : `صندوق ${longDate(current.businessDate)}`}</h3>
+        <div className="desk-day span2">
+          <section>
+            <div className="book-head"><h3>{current.isToday ? 'صندوق امروز من' : 'صندوق باز من'}</h3><span>{longDate(current.businessDate)}</span></div>
             {!current.isToday && <p className="note">این صندوق از روز قبل باز مانده است. اول آن را ببندید تا بتوانید دریافت جدید ثبت کنید.</p>}
-            <Totals r={current} />
-            <Entries r={current} onVoid={voidEntry} />
+            <CashBook r={current} onVoid={voidEntry} />
           </section>
-          <section className="card span2">
+          <section className="desk-close">
             <h3>بستن صندوق</h3>
             <CloseForm key={current.id} r={current} onClosed={() => { setMsg('صندوق بسته شد.'); load().catch(fail); }} />
           </section>
-        </>
+        </div>
       )}
       <RegisterHistory manager={manager} version={version} onChanged={load} />
     </>
@@ -206,13 +215,14 @@ function RegisterHistory({ manager, version, onChanged }: { manager: boolean; ve
       .catch((e: ApiError) => setError(e.code === 'UNPROCESSABLE' ? 'بازه حداکثر سه ماه است.' : e.message));
   }, [from, to, version]);
   const show = (id: string) => request<Register>('GET', `/desk/registers/${id}`).then(setPicked).catch((e) => setError(e.message));
+  const toggle = (id: string) => (picked?.id === id ? setPicked(null) : show(id));
   const list = (rows ?? []).filter((r) => manager || r.closedAt); // one's own open register is shown above
   const sum = (f: (r: Register) => number) => list.reduce((n, r) => n + f(r), 0);
   const diff = (r: Register) => (r.countedCashRials ?? 0) - r.expectedCashRials + (r.countedCardRials ?? 0) - r.cardRials;
   const balanced = (r: Register) => r.countedCashRials === r.expectedCashRials && r.countedCardRials === r.cardRials;
   return (
-    <section className="card span2">
-      <div className="row between">
+    <section className="span2">
+      <div className="book-head">
         <h3>{manager ? 'صندوق‌های کلینیک' : 'صندوق‌های قبلی من'}</h3>
         <div className="row">
           <span className="small muted">از</span><DatePicker label="از تاریخ" value={from} max={to} onChange={setFrom} />
@@ -222,32 +232,31 @@ function RegisterHistory({ manager, version, onChanged }: { manager: boolean; ve
       {error && <p className="error" role="alert">{error}</p>}
       {rows && list.length === 0 && <p className="muted">در این بازه صندوقی باز نشده است.</p>}
       {list.length > 0 && (
-        <table>
-          <thead><tr><th>روز</th>{manager && <th>مسئول</th>}<th>نقد</th><th>کارت‌خوان</th><th>وضعیت</th><th /></tr></thead>
+        <table className="cashbook days">
+          <thead><tr><th scope="col">روز</th><th scope="col">نقد <small>تومان</small></th><th scope="col">کارت‌خوان <small>تومان</small></th><th scope="col">شمارش</th></tr></thead>
           <tbody>
             {list.map((r) => (
-              <tr key={r.id}>
-                <td>{longDate(r.businessDate)}</td>{manager && <td>{ownerLabel(r)}</td>}
-                <td>{toman(r.cashRials)}</td><td>{toman(r.cardRials)}</td>
-                <td>{!r.closedAt ? <span className="badge">باز</span> : balanced(r) ? 'بدون مغایرت'
-                  : <b>{diff(r) === 0 ? 'مغایرت بین نقد و کارت' : `${toman(Math.abs(diff(r)))} ${diff(r) < 0 ? 'کسری' : 'اضافه'}`}</b>}</td>
-                <td><button className="link" onClick={() => show(r.id)}>جزئیات</button></td>
-              </tr>
+              <Fragment key={r.id}>
+                <tr>
+                  <td><button className="day" aria-expanded={picked?.id === r.id} onClick={() => toggle(r.id)}><b>{longDate(r.businessDate)}</b>{manager && <small>{ownerLabel(r)}</small>}</button></td>
+                  <td>{amount(r.cashRials)}</td><td>{amount(r.cardRials)}</td>
+                  <td>{!r.closedAt ? <mark>هنوز باز است</mark> : balanced(r) ? 'بدون مغایرت'
+                    : <strong>{diff(r) === 0 ? 'مغایرت بین نقد و کارت' : `${amount(Math.abs(diff(r)))} ${diff(r) < 0 ? 'کسری' : 'اضافه'}`}</strong>}</td>
+                </tr>
+                {picked?.id === r.id && (
+                  <tr className="wide"><td colSpan={4}>
+                    <CashBook r={picked} />
+                    {picked.closedAt && <p className="small counted">شمرده‌شده: نقد {toman(picked.countedCashRials!)} · کارت‌خوان {toman(picked.countedCardRials!)}{picked.note && <> · {picked.note}</>}</p>}
+                    {manager && !picked.closedAt && !picked.mine && (
+                      <div className="desk-close"><h4>بستن به‌جای {picked.ownerName}</h4><CloseForm key={picked.id} r={picked} onClosed={() => { setPicked(null); onChanged().catch((e) => setError(e.message)); }} /></div>
+                    )}
+                  </td></tr>
+                )}
+              </Fragment>
             ))}
-            <tr className="sum"><td>جمع</td>{manager && <td />}<td>{toman(sum((r) => r.cashRials))}</td><td>{toman(sum((r) => r.cardRials))}</td><td /><td /></tr>
           </tbody>
+          <tfoot><tr><th scope="row">جمع دریافت‌ها</th><td>{amount(sum((r) => r.cashRials))}</td><td>{amount(sum((r) => r.cardRials))}</td><td /></tr></tfoot>
         </table>
-      )}
-      {picked && (
-        <div className="card soft register-detail">
-          <div className="row between"><h4>{longDate(picked.businessDate)} · {ownerLabel(picked)}</h4><button className="link" onClick={() => setPicked(null)}>بستن جزئیات</button></div>
-          <Totals r={picked} />
-          {picked.closedAt && <p className="small">نقد شمرده‌شده {toman(picked.countedCashRials!)} · کارت‌خوان {toman(picked.countedCardRials!)}{picked.note && <> · {picked.note}</>}</p>}
-          <Entries r={picked} />
-          {manager && !picked.closedAt && !picked.mine && (
-            <><h4>بستن به‌جای {picked.ownerName}</h4><CloseForm key={picked.id} r={picked} onClosed={() => { setPicked(null); onChanged().catch((e) => setError(e.message)); }} /></>
-          )}
-        </div>
       )}
     </section>
   );

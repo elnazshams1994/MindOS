@@ -67,7 +67,7 @@ Persian digits everywhere (`toLocaleString('fa-IR')`). Line length ≤ 70 charac
 
 ## 5. Shape, space, depth
 - Spacing scale: 4 · 8 · 12 · 16 · 20 · 24 · 32.
-- Radius: hero 24px, cards 18px, controls 12px, chips/pills 999px.
+- Radius: hero 24px, cards 12px, inputs 6px, buttons 5px, badges 3px. No pills.
 - Depth comes from the quiet pale navy surface, not shadows: cards carry a 1px hairline (`--shadow`) and nothing else.
 - Mobile-first, content max-width 640px. ≥ 1000px: white side navigation (248px) and a two-column home (1120px); reading pages keep a 760px column.
 - z-index scale: content 0 · sticky header 10 · bottom nav 20 · sheet/dialog 30 · toast 50.
@@ -84,7 +84,7 @@ Line icons, Lucide set, 24×24 viewBox, stroke 1.75, `currentColor`. **No emoji 
 - **Row list** — related links share one card with dividers instead of a grid of tiles; each has a round icon in its own palette colour.
 - **Date block** — day number over month, at the start of every session row.
 - **Privacy line** — lock icon + "فقط شما و درمانگرتان می‌بینید", 14px muted, under therapy data.
-- **Navigation** — 5 items, icon + label, `aria-current="page"`. Mobile: bottom bar, 64px + safe area, navy pill behind the active icon. Desktop: white side rail with emergency numbers at the foot.
+- **Navigation** — 5 items, icon + label, `aria-current="page"`. Mobile: bottom bar, 64px + safe area. Desktop: white side rail with emergency numbers at the foot, plus «پرداخت‌ها». The current page has a heavier word and a thick navy edge; no filled pill.
 - **Status chips** — text + icon, never colour only: «انجام شد» ✓, «در انتظار», «مهلت: ۳ روز».
 - **Date picker** — `components/DatePicker.tsx`, the only way to choose a day: Jalali month grid, Saturday first, opened from a field (`DatePicker`) or shown inline for booking (`MonthCalendar`). Never a native `type="date"` input, a list of days or day chips. Values stay `YYYY-MM-DD` Gregorian.
 - **Timeline** — vertical line on the start side (right in RTL), dots in navy.
@@ -115,11 +115,18 @@ The styles live in `apps/web/src/theme.css` (look) and `styles.css` (tokens, bas
 ## 11. Staff, clinic manager and platform panels
 Same tokens, type and icons as the patient panel (tokens now live on `:root`, so every screen shares them). Desk work needs more density, so:
 
-- **Frame** — `components/StaffFrame.tsx` for therapist, reception, clinic manager and platform panels. ≥ 1000px: 252px white sidebar (logo, clinic · role, icon + label items, role switch and logout at the bottom). Below: sticky top bar with logo, role switch and logout, and a sideways-scrolling row of section pills; the current section is scrolled into view.
+- **Frame** — `components/StaffFrame.tsx` for therapist, reception, clinic manager and platform panels. ≥ 1000px: 252px white sidebar (logo, clinic · role, icon + label items, role switch and logout at the bottom). Below: sticky top bar with a «منو» button, and the same sidebar slides in from the right with every section, role switch and logout (Esc, the scrim or a choice closes it). Never a row that scrolls sideways. The current section has a heavier word and a thick navy edge.
 - **Page title** — every section opens with an H1 (22px / 700) naming it, so people always know where they are.
 - **Nav icons** — داشبورد `dashboard` · مراجعان `folder` · برنامه `calendar` · درخواست‌ها `inbox` · ساعات کاری `clock` · پروفایل `user` · ثبت نوبت `calendarPlus` · گزارش‌ها `chart` · درمانگران `users` · کارکنان `briefcase` · حریم خصوصی `shield` · تنظیمات `sliders`. Platform: داشبورد `dashboard` · کلینیک‌ها `building` · هشدارها `bell` · وضعیت فنی `activity` · دسترسی پشتیبانی `key`.
 - **Grid** — cards in an auto-fit grid (min 320px), 16px gap, cards with a hairline.
-- **Tables** — 13px muted header, quiet row lines, row hover; a table never squeezes: its card scrolls sideways (min table width 560px).
+- **Buttons** — one family for every panel (end of `theme.css`). Filled navy: the one main action. Navy outline: another action. Underlined words: small actions. 5px corners, no shadow, no pale filled button. As wide as its words on a desk screen. One of a few = a joined ruled strip (`.segmented`); several of many = words with a tick box (`.chips`). Red words only for irreversible actions.
+- **Patient's account** — `pages/PatientPayments.tsx` at `/payments`: what is unpaid first, past sessions apart from coming ones, then paid sessions as a small cash book with refunds struck through. Same rule for what is due as the reception desk.
+- **Rows that open a page** — a bare line icon, no coloured disc.
+- **No template look** (owner, 2026-12-25: rows of pill tabs and the usual dashboard table "look like every AI-made app"). Take the form from the object the clinic knows: a patient's file, a cash book, a day's agenda.
+- **Patient's file** — `CaseView` in `pages/TherapistClinical.tsx`: an index joined to the edge of one open sheet. Every entry says what the section holds now («۲ هدف فعال»); work waiting for the therapist gets the lilac mark. Entries on the sheet are divided by lines, never cards inside it. Below 860px the index folds into one line.
+- **Cash book** — `CashBook` in `pages/CashDesk.tsx`: opening balance, entries in time order, ruled columns for cash and card, totals under a double rule; «تومان» only in the header. Voided entries stay, struck out with the reason.
+- **Records** — `components/DataTable.tsx` for every other list: no card around it, a firm navy rule under the column names, first column as the title, no zebra or hover fill. On a phone each row becomes a block with "column: value"; no sideways scrolling.
+- **Small choices** (patient's memory sections, progress measures) — plain words, the current one marked with a lilac highlighter; no pills, no tab bar.
 - **Widgets** — big number in `--primary-strong` (32px / 700), label beside it, detail lines in 14px.
 - **Platform dashboards** — `pages/PlatformDashboard.tsx`, first page of the platform panel. Both roles: «نیاز به رسیدگی» first, then service status (icon + text). Owner: clinics, sessions, patients, eight weekly columns (oldest at the right), clinics to follow up, team. Support: own open requests and clinics with technical trouble, each with a shortcut to request access. No clinical data and no money.
 - **Alerts** — operational alerts on `--sand-50` / `--sand-ink`; crisis only in `--danger` with the alert icon and text, never colour alone.

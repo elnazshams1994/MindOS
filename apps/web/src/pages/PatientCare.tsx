@@ -1,3 +1,5 @@
+import { toman } from './CashDesk';
+import { loadBills, payOnline, totalDue } from './PatientPayments';
 import { useCallback, useEffect, useState } from 'react';
 import { Icon, type IconName } from '../components/Icon';
 import { NotificationsBell } from '../components/Notifications';
@@ -258,6 +260,9 @@ function ActiveHome({ overview }: { overview: PatientOverview }) {
   const [detail, setDetail] = useState<CaseDetail | null>(null);
   useEffect(() => { if (caseId) request<CaseDetail>('GET', `/my-care/${caseId}`).then(setDetail).catch(() => {}); }, [caseId]);
 
+  const [due, setDue] = useState<number | null>(null);
+  useEffect(() => { loadBills().then((b) => setDue(totalDue(b))).catch(() => {}); }, []);
+
   const unread = cases.reduce((n, c) => n + c.unread, 0);
   const homework = detail?.homework.find((h) => h.status === 'assigned' || h.status === 'in_progress');
   const lastMemory = detail?.memory[0];
@@ -329,7 +334,7 @@ function ActiveHome({ overview }: { overview: PatientOverview }) {
           <RowLink icon="message" tone="purple" title="پیام‌ها" hint={unread > 0 ? `${fa(unread)} پیام تازه` : 'پیام تازه‌ای ندارید'} count={unread} onClick={() => navigate('/messages')} />
           <RowLink icon="plus" tone="blue" title="رزرو جلسه‌ی دیگر" onClick={() => navigate('/appointments')} />
           <RowLink icon="activity" tone="green" title="ثبت حال امروز" onClick={() => navigate('/memory?tab=mood')} />
-          <RowLink icon="card" tone="yellow" title="پرداخت‌ها" onClick={() => navigate('/appointments')} />
+          <RowLink icon="card" tone="yellow" title="پرداخت‌ها" hint={due === null ? undefined : due > 0 ? `${toman(due)} پرداخت‌نشده` : 'جلسه‌ی پرداخت‌نشده‌ای ندارید'} onClick={() => navigate('/payments')} />
         </div>
       </div>
     </div>
@@ -382,7 +387,7 @@ function PaymentCard({ a }: { a: Appointment }) {
         <b className="sand-text">{fmtToman(a.feeRials)}</b>
       </div>
       <p className="small sand-text" style={{ margin: 0 }}>نوبت با پرداخت قطعی می‌شود.</p>
-      <button className="p-more" onClick={() => navigate('/appointments')}>پرداخت<Icon name="chevron" size={18} /></button>
+      <button className="p-more" onClick={() => navigate('/payments')}>پرداخت<Icon name="chevron" size={18} /></button>
     </div>
   );
 }
@@ -582,10 +587,7 @@ export function PatientAppointments() {
     setBusy(true); setError('');
     try { await fn(); await reload(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
-  const pay = (a: Appointment) => act(async () => {
-    const r = await request<{ redirectUrl: string }>('POST', `/appointments/${a.id}/payments`, undefined, { idempotent: true });
-    location.assign(r.redirectUrl);
-  });
+  const pay = (a: Appointment) => act(() => payOnline(a.id));
   const cancel = (a: Appointment) => {
     if (confirm('این نوبت لغو شود؟')) act(() => request('POST', `/appointments/${a.id}/cancel`, {}));
   };
@@ -613,7 +615,7 @@ export function PatientAppointments() {
 
   return (
     <section>
-      <h2>نوبت‌ها</h2>
+      <div className="row between"><h2>نوبت‌ها</h2><button className="link" onClick={() => navigate('/payments')}>پرداخت‌ها و رسیدها</button></div>
       {payment === 'ok' && <p className="ok">پرداخت با موفقیت انجام شد.</p>}
       {payment === 'pending' && <p className="note" role="status">درگاه هنوز نتیجه‌ی پرداخت را اعلام نکرده است. دوباره پرداخت نکنید؛ تا چند دقیقه‌ی دیگر خودکار بررسی می‌شود.</p>}
       {payment === 'failed' && <p className="error">پرداخت انجام نشد. در صورت کسر وجه، مبلغ توسط درگاه بازگردانده می‌شود.</p>}
