@@ -14,6 +14,8 @@ import {
 } from './StaffScheduling';
 import { CaseList, CaseView, TherapistDashboard } from './TherapistClinical';
 import { VoiceRoom } from './VoiceRoom';
+import { MyLink } from './TherapistLink';
+import { WaitlistDesk } from './Waitlist';
 import { ManagerDashboard, PrivacyAdmin, Reports } from './Manager';
 
 interface Member { id: string; role: Role; status: string; displayName: string | null; phoneMasked: string }
@@ -30,11 +32,12 @@ const TABS: Record<Role, NavItem[]> = {
     { key: 'schedule', label: 'برنامه', icon: 'calendar' }, { key: 'requests', label: 'درخواست‌ها', icon: 'inbox' },
     { key: 'hours', label: 'ساعات کاری', icon: 'clock' }, { key: 'profile', label: 'پروفایل', icon: 'user' },
   ],
-  reception: [{ key: 'schedule', label: 'برنامه کلینیک', icon: 'calendar' }, { key: 'book', label: 'پذیرش و ثبت نوبت', icon: 'calendarPlus' }, { key: 'cash', label: 'صندوق', icon: 'card' }],
+  reception: [{ key: 'schedule', label: 'برنامه کلینیک', icon: 'calendar' }, { key: 'book', label: 'پذیرش و ثبت نوبت', icon: 'calendarPlus' },
+    { key: 'waitlist', label: 'لیست انتظار', icon: 'clock' }, { key: 'cash', label: 'صندوق', icon: 'card' }],
   clinic_manager: [
     { key: 'overview', label: 'داشبورد', icon: 'dashboard' }, { key: 'reports', label: 'گزارش‌ها', icon: 'chart' },
     { key: 'schedule', label: 'برنامه کلینیک', icon: 'calendar' }, { key: 'book', label: 'پذیرش و ثبت نوبت', icon: 'calendarPlus' },
-    { key: 'cash', label: 'صندوق', icon: 'card' },
+    { key: 'waitlist', label: 'لیست انتظار', icon: 'clock' }, { key: 'cash', label: 'صندوق', icon: 'card' },
     { key: 'therapists', label: 'درمانگران', icon: 'users' }, { key: 'staff', label: 'کارکنان', icon: 'briefcase' },
     { key: 'refunds', label: 'بازپرداخت‌ها', icon: 'switch' }, { key: 'privacy', label: 'حریم خصوصی', icon: 'shield' }, { key: 'settings', label: 'تنظیمات', icon: 'sliders' },
   ],
@@ -66,8 +69,9 @@ export function StaffShell() {
           {tab === 'schedule' && <ScheduleView desk={role !== 'therapist'} joinVoice={role === 'therapist' ? setVoiceId : undefined} />}
           {tab === 'requests' && <CareRequests />}
           {tab === 'hours' && <><AvailabilityEditor path="/therapist/availability" /><TimeOff /></>}
-          {tab === 'profile' && <><TherapistProfileForm /><PushSettings /></>}
+          {tab === 'profile' && <><MyLink /><TherapistProfileForm /><PushSettings /></>}
           {tab === 'book' && <DeskBooking />}
+          {tab === 'waitlist' && <WaitlistDesk />}
           {tab === 'cash' && <CashDesk manager={role === 'clinic_manager'} />}
           {tab === 'therapists' && <TherapistsAdmin />}
           {tab === 'settings' && <><ClinicSettingsForm /><ClinicInfoEditor /><PushSettings /></>}

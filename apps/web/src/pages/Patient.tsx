@@ -13,6 +13,7 @@ import {
 import { PatientMemory, PatientMessages } from './PatientClinical';
 import { ProfileForm } from './PatientProfile';
 import { Gad7FormPage, IntakeFormPage } from './PreSessionForms';
+import { LinkedTherapistPage, linkCodeOf } from './TherapistLink';
 import { VoiceRoom } from './VoiceRoom';
 
 interface Tab { path: string; label: string; icon: IconName }
@@ -67,6 +68,7 @@ export function PatientShell() {
           : path === '/forms/gad7' ? <Gad7FormPage />
           : path === '/memory' ? <PatientMemory />
           : path === '/messages' ? <PatientMessages />
+          : linkCodeOf(path) ? <LinkedTherapistPage key={path} code={linkCodeOf(path)!} />
           : path.startsWith('/voice/') ? <VoiceRoom key={path} appointmentId={path.slice(7)} onExit={() => navigate('/appointments')} />
           : <NotFound />}
       </main>

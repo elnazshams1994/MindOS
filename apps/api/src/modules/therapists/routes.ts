@@ -55,7 +55,7 @@ const PaymentConfigBody = z.object({ provider: z.enum(['mock', 'zarinpal']).opti
 const PROFILE_COLUMNS = `p.membership_id as "membershipId", p.display_name as "displayName", p.title, p.bio,
   p.support_areas as "supportAreas", p.session_modes as "sessionModes", p.session_minutes as "sessionMinutes",
   p.session_fee_rials::bigint::float8 as "sessionFeeRials", p.is_visible as "isVisible",
-  p.accepting_new_patients as "acceptingNewPatients"`;
+  p.accepting_new_patients as "acceptingNewPatients", p.link_code as "linkCode"`;
 
 async function replaceRules(c: pg.PoolClient, tenantId: string, membershipId: string, userId: string, rules: z.infer<typeof AvailabilityBody>['rules']) {
   await c.query(`delete from therapist_availability_rules where therapist_membership_id = $1`, [membershipId]);

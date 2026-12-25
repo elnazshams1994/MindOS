@@ -35,6 +35,7 @@ export const PERMISSIONS = {
   'patients.register': ['reception', 'clinic_manager'],
   'desk.cash': ['reception', 'clinic_manager'],
   'waitlist.patient': ['patient'],
+  'waitlist.desk': ['reception', 'clinic_manager'],
   'payments.patient': ['patient'],
   'notifications.self': ['patient', 'therapist', 'reception', 'clinic_manager'],
   // Clinical (L3): additionally limited to the parties of an active care relationship (API + RLS).
