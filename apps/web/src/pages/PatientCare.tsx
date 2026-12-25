@@ -3,10 +3,11 @@ import { Icon, type IconName } from '../components/Icon';
 import { NotificationsBell } from '../components/Notifications';
 import { PathLine, type PathStep } from '../components/PathLine';
 import { SlotPicker } from '../components/SlotPicker';
+import { isVoice } from '../components/VoiceNote';
 import { Symbol } from '../components/Symbol';
 import { ApiError, request } from '../lib/api';
 import {
-  apptStatusLabel, fmtDateTime, fmtDay, fmtDayNum, fmtMonth, fmtRelativeDay, fmtTime, fmtToman, fmtWeekday, modeLabel, paymentLabel, supportAreaLabel, type Appointment, type Slot, type Therapist,
+  apptStatusLabel, daysUntil, fmtDateTime, fmtDay, fmtDayNum, fmtMonth, fmtRelativeDay, fmtTime, fmtToman, fmtWeekday, modeLabel, paymentLabel, supportAreaLabel, type Appointment, type Slot, type Therapist,
 } from '../lib/format';
 import { navigate } from '../lib/router';
 import { useSession } from '../lib/session';
@@ -338,7 +339,7 @@ function ActiveHome({ overview }: { overview: PatientOverview }) {
 function HomeworkPreview({ h }: { h: Homework }) {
   const done = h.kind === 'checklist' ? h.progress.filter(Boolean).length : 0;
   const total = h.checklist.length;
-  const daysLeft = h.dueAt ? Math.ceil((new Date(h.dueAt).getTime() - Date.now()) / 86_400_000) : null;
+  const daysLeft = h.dueAt ? daysUntil(h.dueAt) : null;
   return (
     <div className="card homework">
       <div className="p-card-head">
@@ -347,6 +348,7 @@ function HomeworkPreview({ h }: { h: Homework }) {
         {daysLeft !== null && daysLeft >= 0 && <span className="p-chip wait">{daysLeft === 0 ? 'مهلت: امروز' : `${fa(daysLeft)} روز مانده`}</span>}
       </div>
       {h.instructions && <p className="small muted p-clamp">{h.instructions}</p>}
+      {h.attachments?.some((a) => isVoice(a) && !a.purged) && <p className="small muted with-icon"><Icon name="mic" size={16} />توضیح صوتی هم دارد</p>}
       {h.kind === 'checklist' && total > 0 && (
         <ul className="ticks" aria-label={`${fa(done)} از ${fa(total)} مورد انجام شده`}>
           {h.checklist.map((item, i) => (

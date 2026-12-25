@@ -146,6 +146,32 @@ describe('ClamAV protocol', () => {
 });
 
 describe('homework files and retention', () => {
+  it('a voice explanation: from the therapist on homework only', async () => {
+    const f = await careFixture();
+    const MP4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypiso5'), Buffer.alloc(32, 1)]);
+    const WEBM = Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x82, 0x84]), Buffer.from('webm'), Buffer.alloc(32, 1)]);
+    const OGG = Buffer.concat([Buffer.from('OggS'), Buffer.alloc(32, 0)]);
+    const hw = (await api(t, f.th.s).post(`/cases/${f.caseId}/homework`, { kind: 'text', title: 'تنفس شکمی' })).json().data.id;
+    const theirs = `/cases/${f.caseId}/homework/${hw}/files`;
+    for (const [data, mime] of [[MP4, 'audio/mp4'], [WEBM, 'audio/webm'], [OGG, 'audio/ogg']] as const) {
+      const r = await upload(f.th.s, theirs, data, 'توضیح صوتی');
+      expect(r.statusCode).toBe(201);
+      expect(r.json().data.mimeType).toBe(mime);
+    }
+    const h = (await api(t, f.p).get(`/my-care/${f.caseId}`)).json().data.homework[0];
+    expect(h.status).toBe('assigned');
+    expect(h.attachments).toHaveLength(3);
+    const d = await api(t, f.p).get(`/attachments/${h.attachments[0].id}`);
+    expect(d.headers['content-type']).toBe('audio/mp4');
+    expect(d.rawPayload.equals(MP4)).toBe(true);
+    const refused = [
+      await upload(f.p, `/my-care/${f.caseId}/homework/${hw}/files`, MP4),
+      await upload(f.p, `/my-care/${f.caseId}/messages/files`, WEBM),
+      await upload(f.th.s, `/cases/${f.caseId}/messages/files`, OGG),
+    ];
+    expect(refused.map((r) => r.json().error.code)).toEqual(Array(3).fill('UNSUPPORTED_FILE_TYPE'));
+  });
+
   it('the patient adds files while working on homework, not after submitting; the therapist can add material', async () => {
     const f = await careFixture();
     const hw = (await api(t, f.th.s).post(`/cases/${f.caseId}/homework`, { kind: 'text', title: 'ثبت افکار روزانه' })).json().data.id;

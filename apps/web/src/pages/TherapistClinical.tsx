@@ -8,6 +8,7 @@ import { measureLabel, ProgressChart, type ProgressPoint } from '../components/P
 import { request } from '../lib/api';
 import { ageOf, educationLabel, genderLabel, maritalLabel, type PatientProfile } from './PatientProfile';
 import { apptStatusLabel, fmtDateTime, fmtDay, fmtTime, modeLabel } from '../lib/format';
+import { isVoice, uploadVoice, VoiceNotes, VoiceRecorder } from '../components/VoiceNote';
 import { AttachButton, AttachmentList } from '../components/Attachments';
 import { goalStatusLabel, homeworkStatusLabel, horizonLabel, Thread, type Homework, type Message } from './PatientClinical';
 
@@ -290,16 +291,88 @@ function Goals({ d, run, writable }: { d: CaseData; run: Run; writable: boolean 
   );
 }
 
+const MAX_OPTIONS = 20; // same limit as the API
+
+/** One field per checklist option. Enter moves to the next option; pasting several lines fills several options. */
+function ChecklistEditor({ items, onChange }: { items: string[]; onChange: (items: string[]) => void }) {
+  const full = items.length >= MAX_OPTIONS;
+  const add = () => { if (!full) onChange([...items, '']); };
+  return (
+    <fieldset className="options">
+      <legend>گزینه‌های چک‌لیست</legend>
+      <p className="small muted">مراجع هر گزینه را بعد از انجام تیک می‌زند.</p>
+      {items.map((item, i) => (
+        <div key={i} className="option">
+          <Icon name="square" size={20} />
+          <input value={item} aria-label={`گزینه ${fa(i + 1)}`} placeholder={i === 0 ? 'مثلاً: ۵ دقیقه تنفس شکمی' : `گزینه ${fa(i + 1)}`}
+            autoFocus={i > 0} required={i === 0 && items.every((x) => !x.trim())} maxLength={300}
+            onChange={(e) => onChange(items.map((x, j) => (j === i ? e.target.value : x)))}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+              e.preventDefault();
+              const next = e.currentTarget.closest('.option')?.nextElementSibling?.querySelector<HTMLInputElement>('.option > input');
+              if (next) next.focus(); else if (item.trim()) add();
+            }}
+            onPaste={(e) => {
+              const lines = e.clipboardData.getData('text').split(/\r?\n/).map((x) => x.trim().slice(0, 300)).filter(Boolean);
+              if (lines.length < 2) return;
+              e.preventDefault();
+              onChange([...items.slice(0, i), ...(item.trim() ? [item] : []), ...lines, ...items.slice(i + 1)].slice(0, MAX_OPTIONS));
+            }} />
+          {items.length > 1 && (
+            <button type="button" className="link" aria-label={`حذف گزینه ${fa(i + 1)}`} onClick={() => onChange(items.filter((_, j) => j !== i))}><Icon name="x" size={20} /></button>
+          )}
+        </div>
+      ))}
+      <button type="button" className="secondary" onClick={add} disabled={full}><span className="with-icon"><Icon name="plus" size={20} />افزودن گزینه</span></button>
+      {full && <p className="small muted">حداکثر {fa(MAX_OPTIONS)} گزینه می‌شود اضافه کرد.</p>}
+    </fieldset>
+  );
+}
+
+/** Adds a voice explanation to homework that is already assigned. */
+function HomeworkVoice({ path, initial, onSent }: { path: string; initial?: Blob; onSent: () => Promise<unknown> }) {
+  const [voice, setVoice] = useState<Blob | null>(initial ?? null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(initial ? 'تمرین ثبت شد، ولی توضیح صوتی ارسال نشد. دوباره بفرستید.' : '');
+  async function send() {
+    if (!voice) return;
+    setBusy(true); setError('');
+    try { await uploadVoice(path, voice); setVoice(null); await onSent(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  return (
+    <>
+      <VoiceRecorder value={voice} onChange={setVoice} disabled={busy} />
+      {voice && <button type="button" className="primary" disabled={busy} onClick={send}>{busy ? 'در حال ارسال…' : 'ارسال توضیح صوتی'}</button>}
+      {error && <p className="error small" role="alert">{error}</p>}
+    </>
+  );
+}
+
 function HomeworkAdmin({ d, run, writable }: { d: CaseData; run: Run; writable: boolean }) {
-  const [f, setF] = useState({ kind: 'text' as 'text' | 'checklist', title: '', instructions: '', items: '', due: '', dueTime: '23:59' });
+  const [f, setF] = useState({ kind: 'text' as 'text' | 'checklist', title: '', instructions: '', items: [''], due: '', dueTime: '23:59' });
   const [feedback, setFeedback] = useState<Record<string, string>>({});
+  const [voice, setVoice] = useState<Blob | null>(null);
+  const [recording, setRecording] = useState(false);
+  const [busy, setBusy] = useState(false);
+  /** Recordings whose upload failed after the homework itself was saved: offered again on its card. */
+  const [unsent, setUnsent] = useState<Record<string, Blob>>({});
+  async function send() {
+    const { id } = await request<{ id: string }>('POST', `/cases/${d.id}/homework`, {
+      kind: f.kind, title: f.title, instructions: f.instructions.trim() || null,
+      checklist: f.kind === 'checklist' ? f.items.map((s) => s.trim()).filter(Boolean) : [],
+      dueAt: f.due ? new Date(`${f.due}T${f.dueTime || '23:59'}:00+03:30`).toISOString() : null, // clinic time
+    });
+    if (voice) {
+      try { await uploadVoice(`/cases/${d.id}/homework/${id}/files`, voice); } catch { setUnsent((u) => ({ ...u, [id]: voice })); }
+    }
+    setF({ ...f, title: '', instructions: '', items: [''] });
+    setVoice(null);
+  }
   function assign(e: FormEvent) {
     e.preventDefault();
-    run(() => request('POST', `/cases/${d.id}/homework`, {
-      kind: f.kind, title: f.title, instructions: f.instructions.trim() || null,
-      checklist: f.kind === 'checklist' ? f.items.split('\n').map((s) => s.trim()).filter(Boolean) : [],
-      dueAt: f.due ? new Date(`${f.due}T${f.dueTime || '23:59'}:00+03:30`).toISOString() : null, // clinic time
-    })).then(() => setF({ ...f, title: '', instructions: '', items: '' }));
+    setBusy(true);
+    run(send).finally(() => setBusy(false));
   }
   return (
     <>
@@ -311,24 +384,29 @@ function HomeworkAdmin({ d, run, writable }: { d: CaseData; run: Run; writable: 
           </div>
           <input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="عنوان تمرین" required maxLength={300} />
           <textarea rows={2} value={f.instructions} onChange={(e) => setF({ ...f, instructions: e.target.value })} placeholder="توضیحات" maxLength={4000} />
-          {f.kind === 'checklist' && <textarea rows={3} value={f.items} onChange={(e) => setF({ ...f, items: e.target.value })} placeholder="هر مورد در یک خط" required />}
+          <VoiceRecorder value={voice} onChange={setVoice} disabled={busy} onActive={setRecording} />
+          {f.kind === 'checklist' && <ChecklistEditor items={f.items} onChange={(items) => setF({ ...f, items })} />}
           <label htmlFor="hwdue">مهلت (اختیاری)</label>
           <div className="date-time">
             <DatePicker id="hwdue" label="مهلت تمرین" placeholder="بدون مهلت" clearable min={today()} value={f.due} onChange={(due) => setF({ ...f, due })} />
             {f.due && <input type="time" aria-label="ساعت مهلت" value={f.dueTime} onChange={(e) => setF({ ...f, dueTime: e.target.value })} />}
           </div>
-          <button className="primary">ارسال تمرین</button>
+          <button className="primary" disabled={busy || recording}>{busy ? 'در حال ارسال…' : 'ارسال تمرین'}</button>
         </form>
       )}
       {d.homework.map((h) => (
         <article key={h.id} className="card">
           <div className="row between"><strong>{h.title}</strong><span className="badge">{homeworkStatusLabel[h.status]}{h.lateSubmission ? ' · با تأخیر' : ''}</span></div>
+          {h.dueAt && <p className="small muted">مهلت: {fmtDateTime(h.dueAt)}</p>}
+          {h.instructions && <p className="pre">{h.instructions}</p>}
+          <VoiceNotes items={h.attachments} />
           {h.kind === 'checklist' && <ul className="checklist small">{h.checklist.map((c, i) => (
             <li key={i} className={h.progress[i] ? 'done' : ''}><Icon name={h.progress[i] ? 'checkSquare' : 'square'} size={18} />{c}<span className="visually-hidden">{h.progress[i] ? ' (انجام شد)' : ' (انجام نشده)'}</span></li>
           ))}</ul>}
           {h.response && <p className="pre card soft">{h.response}</p>}
           {h.feedback && <p className="small muted">بازخورد شما: {h.feedback}</p>}
-          <AttachmentList items={h.attachments} />
+          <AttachmentList items={h.attachments?.filter((a) => !isVoice(a))} />
+          {writable && <HomeworkVoice path={`/cases/${d.id}/homework/${h.id}/files`} initial={unsent[h.id]} onSent={() => run(async () => {})} />}
           {writable && h.status !== 'cancelled' && (
             <AttachButton path={`/cases/${d.id}/homework/${h.id}/files`} label="افزودن فایل راهنما" onDone={() => run(async () => {})} onError={(m) => alert(m)} />
           )}

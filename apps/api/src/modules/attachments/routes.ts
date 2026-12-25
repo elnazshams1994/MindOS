@@ -8,7 +8,7 @@ import { AppError, Errors } from '../../lib/errors.ts';
 import { ok, parse } from '../../lib/http.ts';
 import { auditClinical, loadCase, sealer, type CaseRow, type Ctx } from '../clinical/access.ts';
 import { sendMessage } from '../clinical/routes.ts';
-import { detectType, MAX_ATTACHMENT_BYTES, safeFileName, type AllowedType } from './filetype.ts';
+import { detectType, isAudio, MAX_ATTACHMENT_BYTES, safeFileName, type AllowedType } from './filetype.ts';
 import { DevScanner } from './scanner.ts';
 
 const CaseParams = z.object({ caseId: z.string().uuid() });
@@ -23,11 +23,11 @@ export async function attachmentRoutes(app: FastifyInstance) {
   const P = { ...UP, preHandler: requirePermission('clinical.patient') };
 
   /** Type check and malware scan happen before any database work; nothing is stored unless both pass. */
-  async function inspect(req: FastifyRequest): Promise<{ data: Buffer; type: AllowedType; name: string }> {
+  async function inspect(req: FastifyRequest, allowAudio = false): Promise<{ data: Buffer; type: AllowedType; name: string }> {
     const data = req.body;
     if (!Buffer.isBuffer(data) || data.length === 0) throw Errors.unprocessable('A file (application/octet-stream) is expected');
     const type = detectType(data);
-    if (!type) throw new AppError(422, 'UNSUPPORTED_FILE_TYPE', 'Allowed: PDF, PNG, JPEG, WebP, plain text');
+    if (!type || (isAudio(type) && !allowAudio)) throw new AppError(422, 'UNSUPPORTED_FILE_TYPE', 'Allowed: PDF, PNG, JPEG, WebP, plain text');
     let result;
     try { result = await scanner.scan(data); } catch {
       throw new AppError(503, 'SCANNER_UNAVAILABLE', 'Files cannot be checked right now; please try again later'); // fail closed
@@ -81,8 +81,9 @@ export async function attachmentRoutes(app: FastifyInstance) {
   // ---- Homework files: material from the therapist, or part of the patient's submission ----
   const homeworkFile = async (req: FastifyRequest, reply: FastifyReply) => {
     const { caseId, itemId } = parse(CaseItem, req.params);
-    const f = await inspect(req);
     const ctx = tenantCtx(req) as Ctx;
+    // Voice explanations come from the therapist only: a patient's audio could not go through the crisis rules.
+    const f = await inspect(req, ctx.role === 'therapist');
     const out = await withTx(deps.pool, ctx, async (c) => {
       const cs = await loadCase(c, req, ctx, caseId, { write: true });
       const h = await c.query<{ status: string }>(`select status from homework where id = $1 and therapy_case_id = $2 for update`, [itemId, caseId]);

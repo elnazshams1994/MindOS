@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { measureLabel, ProgressChart, type ProgressPoint } from '../components/ProgressChart';
+import { isVoice, VoiceNotes } from '../components/VoiceNote';
 import { AttachButton, AttachmentList, type Attachment } from '../components/Attachments';
 import { Icon } from '../components/Icon';
 import { request } from '../lib/api';
@@ -151,6 +152,7 @@ function HomeworkCard({ caseId, h, onChange, canEdit }: { caseId: string; h: Hom
       <div className="row between"><strong>{h.title}</strong><span className="badge">{homeworkStatusLabel[h.status]}</span></div>
       {h.dueAt && <p className="small muted">مهلت: {fmtDateTime(h.dueAt)}{h.lateSubmission ? ' · با تأخیر ارسال شد' : ''}</p>}
       {h.instructions && <p className="pre">{h.instructions}</p>}
+      <VoiceNotes items={h.attachments} />
       {h.kind === 'checklist' && h.checklist.map((item, i) => (
         <label key={i} className="consent">
           <input type="checkbox" checked={progress[i]} disabled={!editable}
@@ -158,7 +160,7 @@ function HomeworkCard({ caseId, h, onChange, canEdit }: { caseId: string; h: Hom
           <span>{item}</span>
         </label>
       ))}
-      <AttachmentList items={h.attachments} />
+      <AttachmentList items={h.attachments?.filter((a) => !isVoice(a))} />
       {editable ? (
         <>
           <div className="row"><AttachButton path={`/my-care/${caseId}/homework/${h.id}/files`} label="افزودن فایل یا عکس" onDone={onChange} onError={setError} /></div>

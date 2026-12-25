@@ -496,4 +496,12 @@ tr.alert-critical td { color: var(--danger); font-weight: 600; }
 .cal-months { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .cal .cal-months button { padding: 0; border-radius: 12px; }
 .cal-months button:not(.on) { background: var(--soft); color: var(--ink); }
+.voice { margin: 4px 0 12px; }
+.voice-player { display: block; width: 100%; max-width: 420px; height: 48px; }
+.options { border: 0; margin: 4px 0 14px; padding: 0; min-width: 0; }
+.options legend { font-weight: 600; padding: 0; }
+.option { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.option > .icon { flex: none; color: var(--muted); }
+.option > input { flex: 1; min-width: 0; margin: 0; }
+.option > button.link { flex: none; min-width: 48px; min-height: 48px; margin: 0; color: var(--muted); }
 .date-time { display: flex; flex-wrap: wrap; gap: 8px; }

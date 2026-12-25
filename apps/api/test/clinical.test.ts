@@ -232,6 +232,19 @@ describe('homework and progress', () => {
     expect(h).toMatchObject({ status: 'reviewed', progress: [true, true], response: 'انجام شد', feedback: 'عالی', checklist: ['صبح', 'شب'] });
   });
 
+  it('a saved note stays private to the patient until it is submitted', async () => {
+    const f = await careFixture();
+    const hw = (await api(t, f.th.s).post(`/cases/${f.caseId}/homework`,
+      { kind: 'checklist', title: 'آرام‌سازی', instructions: 'هر شب', checklist: ['تنفس', 'نوشتن'] })).json().data;
+    const url = `/my-care/${f.caseId}/homework/${hw.id}`;
+    const seenBy = async (who: typeof f.p, path: string) => (await api(t, who).get(path)).json().data.homework[0];
+    await api(t, f.p).put(url, { progress: [true, false], response: 'پیش‌نویس من' });
+    expect(await seenBy(f.th.s, `/cases/${f.caseId}`)).toMatchObject({ status: 'in_progress', response: null, instructions: 'هر شب' });
+    expect((await seenBy(f.p, `/my-care/${f.caseId}`)).response).toBe('پیش‌نویس من');
+    await api(t, f.p).put(url, { submit: true });
+    expect(await seenBy(f.th.s, `/cases/${f.caseId}`)).toMatchObject({ status: 'submitted', response: 'پیش‌نویس من' });
+  });
+
   it('progress records from both parties', async () => {
     const f = await careFixture();
     expect((await api(t, f.p).post(`/my-care/${f.caseId}/progress`, { measure: 'mood', score: 4, note: 'روز سخت' })).statusCode).toBe(201);

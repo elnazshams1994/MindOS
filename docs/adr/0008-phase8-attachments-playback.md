@@ -23,6 +23,7 @@ Items deferred from earlier phases that need no outside decision:
 - **Homework.**
   - The patient can add files while the homework is assigned or in progress. Adding a file moves it to in progress.
   - The therapist can add material at any time, unless the homework was cancelled.
+- **Voice explanations** (added 2026-12-25). The therapist can record up to 5 minutes of audio next to the written instructions (MP4/AAC, or WebM/Ogg Opus in older browsers). It is stored like any attachment. Audio is refused in messages and from patients: it could not go through the crisis rules.
 - **Retention.** Attachments follow the clinic's `message` retention policy. The object is deleted first (idempotent), then the row's name is emptied and `purged_at` is set.
 
 ### Recording playback

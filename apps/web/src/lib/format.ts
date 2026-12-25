@@ -10,9 +10,11 @@ export const fmtTime = (iso: string) =>
   new Intl.DateTimeFormat('fa-IR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 export const fmtDateTime = (iso: string) => `${fmtDay(iso)} · ساعت ${fmtTime(iso)}`;
 export const dayKey = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(iso));
+/** Calendar days in the clinic from today to `iso`: 0 = today, negative = past, whatever the hour. */
+export const daysUntil = (iso: string) => Math.round((Date.parse(dayKey(iso)) - Date.parse(dayKey(new Date().toISOString()))) / 86_400_000);
 /** "امروز", "فردا", "۴ روز دیگر" — by calendar day in Tehran, not by 24-hour blocks. */
 export function fmtRelativeDay(iso: string) {
-  const days = Math.round((Date.parse(dayKey(iso)) - Date.parse(dayKey(new Date().toISOString()))) / 86_400_000);
+  const days = daysUntil(iso);
   if (days <= 0) return 'امروز';
   return days === 1 ? 'فردا' : `${new Intl.NumberFormat('fa-IR').format(days)} روز دیگر`;
 }

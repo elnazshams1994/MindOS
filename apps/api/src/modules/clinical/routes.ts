@@ -36,7 +36,8 @@ async function readGoals(c: pg.PoolClient, s: ReturnType<typeof sealer>, caseId:
   })));
 }
 
-async function readHomework(c: pg.PoolClient, s: ReturnType<typeof sealer>, caseId: string) {
+/** The patient's saved but unsent note is a private draft: the therapist gets it only after submission. */
+async function readHomework(c: pg.PoolClient, s: ReturnType<typeof sealer>, caseId: string, viewer: 'patient' | 'therapist') {
   const r = await c.query<{ id: string; kind: string; title_enc: Buffer; instructions_enc: Buffer | null; checklist_enc: Buffer | null;
     progress_enc: Buffer | null; response_enc: Buffer | null; feedback_enc: Buffer | null; due_at: Date | null; status: string;
     submitted_at: Date | null; late_submission: boolean; created_at: Date }>(
@@ -48,7 +49,7 @@ async function readHomework(c: pg.PoolClient, s: ReturnType<typeof sealer>, case
     instructions: await s.dec('homework', 'instructions', h.id, h.instructions_enc),
     checklist: (await s.decJson<string[]>('homework', 'checklist', h.id, h.checklist_enc)) ?? [],
     progress: (await s.decJson<boolean[]>('homework', 'progress', h.id, h.progress_enc)) ?? [],
-    response: await s.dec('homework', 'response', h.id, h.response_enc),
+    response: viewer === 'patient' || h.submitted_at ? await s.dec('homework', 'response', h.id, h.response_enc) : null,
     feedback: await s.dec('homework', 'feedback', h.id, h.feedback_enc),
   }))).then(async (items) => {
     const files = await listAttachments(c, s, 'homework_id', items.map((h) => h.id));
@@ -223,7 +224,7 @@ export async function clinicalRoutes(app: FastifyInstance) {
         } : null,
       }))),
       goals: await readGoals(c, s, caseId),
-      homework: await readHomework(c, s, caseId),
+      homework: await readHomework(c, s, caseId, 'therapist'),
       progress: await readProgress(c, s, caseId),
       memory: await readMemory(c, s, caseId),
     });
@@ -499,7 +500,7 @@ export async function clinicalRoutes(app: FastifyInstance) {
       .map(({ visibleToPatient: _v, ...g }) => g);
     const out = {
       id: cs.id, careStatus: cs.care_status, memory: memory.map(({ visibleToPatient: _v, ...m }) => m), goals,
-      homework: await readHomework(c, s, caseId), progress: await readProgress(c, s, caseId),
+      homework: await readHomework(c, s, caseId, 'patient'), progress: await readProgress(c, s, caseId),
     };
     await auditClinical(c, req, ctx, 'clinical.my_care.read', cs, 'therapy_case', caseId);
     return ok(out);

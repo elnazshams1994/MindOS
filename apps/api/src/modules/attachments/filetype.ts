@@ -12,9 +12,15 @@ export function detectType(b: Buffer): AllowedType | null {
   if (starts([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return { mime: 'image/png', ext: 'png' };
   if (starts([0xff, 0xd8, 0xff])) return { mime: 'image/jpeg', ext: 'jpg' };
   if (b.length >= 12 && b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP') return { mime: 'image/webp', ext: 'webp' };
+  // Audio containers written by the browsers' recorder. Callers decide where audio is allowed (isAudio).
+  if (starts([0x1a, 0x45, 0xdf, 0xa3]) && b.subarray(0, 64).includes('webm')) return { mime: 'audio/webm', ext: 'webm' };
+  if (b.length >= 4 && b.subarray(0, 4).toString('latin1') === 'OggS') return { mime: 'audio/ogg', ext: 'ogg' };
+  if (b.length >= 12 && b.subarray(4, 8).toString('latin1') === 'ftyp') return { mime: 'audio/mp4', ext: 'm4a' };
   if (isPlainText(b)) return { mime: 'text/plain; charset=utf-8', ext: 'txt' };
   return null;
 }
+
+export const isAudio = (t: AllowedType) => t.mime.startsWith('audio/');
 
 function isPlainText(b: Buffer): boolean {
   if (b.length === 0 || b.includes(0)) return false;
