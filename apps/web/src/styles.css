@@ -573,6 +573,7 @@ tr.alert-critical td { color: var(--danger); font-weight: 600; }
 /* Homework: controls share the full width of the card, so no side carries all the weight. */
 .staff .hw-form .segmented { display: flex; align-self: stretch; }
 .hw-form .segmented button { flex: 1; }
+.staff .card.hw-form > button.primary { align-self: stretch; width: 100%; }
 .hw-form .options > button.secondary, .hw-attach button, .homework > button.secondary { width: 100%; }
 .hw-extras { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 12px 16px; margin: 4px 0; }
 .hw-extras .hw-label { display: block; margin: 0 0 6px; font-size: .95rem; font-weight: 400; line-height: 1.7; }
@@ -583,7 +584,7 @@ tr.alert-critical td { color: var(--danger); font-weight: 600; }
 /* The strip at the foot of a homework card: equal cells, parted by hairlines. */
 .hw-tools { display: flex; flex-wrap: wrap; border-top: 1px solid var(--line); margin-top: 16px; padding-top: 6px; }
 .hw-tools > * { flex: 1 1 0; min-width: 0; }
-.hw-tools > button.secondary, .hw-tools .voice > button.secondary { width: 100%; margin: 0; padding: 6px 8px; background: none; font-weight: 500; }
+.hw-card .hw-tools > button.secondary, .hw-card .hw-tools .voice > button.secondary { width: 100%; margin: 0; padding: 6px 8px; background: none; border: 0; box-shadow: none; font-weight: 500; }
 .hw-tools > button.secondary:hover:not(:disabled), .hw-tools .voice > button.secondary:hover:not(:disabled) { background: var(--soft); }
 .hw-tools > button.secondary { position: relative; }
 .hw-tools > button.secondary::before { content: ''; position: absolute; inset-block: 12px; inset-inline-start: 0; border-inline-start: 1px solid var(--line); }

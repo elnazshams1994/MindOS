@@ -448,7 +448,7 @@ function HomeworkAdmin({ d, run, writable }: { d: CaseData; run: Run; writable: 
         </form>
       )}
       {d.homework.map((h) => (
-        <article key={h.id} className="card">
+        <article key={h.id} className="card hw-card">
           <div className="row between"><strong>{h.title}</strong><span className="badge">{homeworkStatusLabel[h.status]}{h.lateSubmission ? ' · با تأخیر' : ''}</span></div>
           {h.dueAt && <p className="small muted">مهلت: {fmtDateTime(h.dueAt)}</p>}
           {h.instructions && <p className="pre">{h.instructions}</p>}
