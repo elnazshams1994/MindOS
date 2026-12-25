@@ -8,9 +8,10 @@ import { ok, parse } from '../../lib/http.ts';
 import { idempotent } from '../../lib/idempotency.ts';
 import { maskPhone, normalizeIranMobile } from '../../lib/phone.ts';
 import { audit } from '../audit/audit.ts';
+import { notify, userIdOfMembership } from '../notifications/service.ts';
 import {
   assertBookable, insertAppointment, loadSettings, loadTherapist, lockAppointment, maybeConfirm, paymentTerms,
-  transition, type AppointmentRow, type AppointmentStatus,
+  settingsFor, transition, type AppointmentRow, type AppointmentStatus,
 } from './core.ts';
 
 const IdParams = z.object({ id: z.string().uuid() });
@@ -19,7 +20,7 @@ const BookBody = z.object({
   start: z.string().datetime({ offset: true }),
   mode: z.enum(['in_person', 'online']),
 });
-const DeskBookBody = BookBody.extend({ patientMembershipId: z.string().uuid() });
+const DeskBookBody = BookBody.extend({ patientMembershipId: z.string().uuid(), firstSession: z.boolean().default(false) });
 const RescheduleBody = z.object({ start: z.string().datetime({ offset: true }), mode: z.enum(['in_person', 'online']) });
 const CancelBody = z.object({
   reason: z.enum(['patient_request', 'therapist_unavailable', 'clinic', 'other']).default('other'),
@@ -152,7 +153,7 @@ export async function schedulingRoutes(app: FastifyInstance) {
         const actor = { userId: ctx.userId, role: ctx.role };
         await transition(c, a, 'cancelled', actor, { reason: 'rescheduled' });
         const therapist = (await loadTherapist(c, a.therapist_membership_id))!;
-        const slot = await assertBookable(c, therapist, settings, new Date(b.start), b.mode);
+        const slot = await assertBookable(c, therapist, settingsFor(ctx.role, settings), new Date(b.start), b.mode);
         const next = await insertAppointment(c, {
           tenantId: ctx.tenantId, patientMembershipId: a.patient_membership_id, therapistMembershipId: a.therapist_membership_id,
           careRelationshipId: a.care_relationship_id, type: a.appointment_type as 'initial_consultation' | 'follow_up', mode: b.mode, slot,
@@ -162,7 +163,8 @@ export async function schedulingRoutes(app: FastifyInstance) {
           paymentDueAt: a.payment_status === 'pending' ? new Date(Date.now() + settings.payment_hold_minutes * 60_000) : null,
           createdBy: ctx.userId, actorRole: ctx.role, rescheduledFromId: a.id,
         });
-        if (a.payment_status === 'paid') await c.query(`update payments set appointment_id = $2 where appointment_id = $1 and status = 'paid'`, [a.id, next.id]);
+        // Also a part paid at the desk, while the appointment itself is not settled yet.
+        await c.query(`update payments set appointment_id = $2 where appointment_id = $1 and status = 'paid'`, [a.id, next.id]);
         await maybeConfirm(c, next, actor);
         await audit(c, { tenantId: ctx.tenantId, actorUserId: ctx.userId, actorRole: ctx.role, action: 'appointment.reschedule',
           resourceType: 'appointment', resourceId: next.id, result: 'success', correlationId: req.id, ip: req.ip,
@@ -211,35 +213,54 @@ export async function schedulingRoutes(app: FastifyInstance) {
     const r = await withTx(deps.pool, ctx, (c) =>
       c.query(
         `select ${APPT_COLUMNS}, a.patient_membership_id as "patientMembershipId",
-                pp.first_name as "patientFirstName", pp.last_name as "patientLastName"
+                pp.first_name as "patientFirstName", pp.last_name as "patientLastName",
+                case when $4 then (select coalesce(sum(p.amount_rials), 0)::float8 from payments p
+                                    where p.appointment_id = a.id and p.status = 'paid' and not p.duplicate) end as "paidRials"
            from appointments a
            join therapist_profiles tp on tp.membership_id = a.therapist_membership_id
            left join patient_profiles pp on pp.membership_id = a.patient_membership_id
           where a.period && tstzrange($1, $2) and ($3::uuid is null or a.therapist_membership_id = $3)
           order by lower(a.period)`,
-        [from, to, w === 'therapist' ? ctx.membershipId : null],
+        [from, to, w === 'therapist' ? ctx.membershipId : null, w === 'desk'],
       ));
     return ok(r.rows);
   });
 
-  // Desk booking on behalf of a patient (requires an active care relationship). Payment is taken
-  // at the clinic for desk bookings, so they are not held for online payment.
+  // Desk booking on behalf of a patient. Payment is taken at the clinic, so the slot is not held for online payment.
+  // Follow-up: requires an active care relationship. First session: opens a pending relationship, exactly as when the
+  // patient chooses a therapist, so the therapist still has to accept before the appointment is confirmed.
   app.post('/desk/appointments', { preHandler: requirePermission('appointments.desk') }, async (req, reply) => {
     const ctx = tenantCtx(req);
     const b = parse(DeskBookBody, req.body);
     return idempotent(req, reply, 'POST /desk/appointments', async () => {
       const appt = await withTx(deps.pool, ctx, async (c) => {
-        const cr = await c.query<{ id: string }>(
-          `select id from care_relationships where patient_membership_id = $1 and therapist_membership_id = $2 and status = 'active'`,
+        const therapist = await loadTherapist(c, b.therapistMembershipId);
+        if (!therapist || therapist.membership_status !== 'active') throw Errors.notFound();
+        const open = (await c.query<{ id: string; status: string }>(
+          `select id, status from care_relationships where patient_membership_id = $1 and therapist_membership_id = $2
+              and status in ('requested','pending','active','paused')`,
           [b.patientMembershipId, b.therapistMembershipId],
-        );
-        if (!cr.rows[0]) throw Errors.conflict('The patient has no active care relationship with this therapist');
-        const therapist = (await loadTherapist(c, b.therapistMembershipId))!;
-        const settings = await loadSettings(c, ctx.tenantId);
+        )).rows[0];
+        let careId = open?.id;
+        if (b.firstSession) {
+          if (open) throw Errors.conflict('The patient already has a care relationship with this therapist');
+          const patient = await c.query(
+            `select 1 from clinic_memberships where id = $1 and role = 'patient' and status in ('active','pending_consent')`, [b.patientMembershipId]);
+          if (!patient.rowCount) throw Errors.notFound();
+          if (!therapist.accepting_new_patients) throw Errors.conflict('The therapist is not accepting new patients');
+          careId = (await c.query<{ id: string }>(
+            `insert into care_relationships (tenant_id, patient_membership_id, therapist_membership_id, status, created_by)
+             values ($1, $2, $3, 'pending', $4) returning id`,
+            [ctx.tenantId, b.patientMembershipId, b.therapistMembershipId, ctx.userId])).rows[0]!.id;
+          await notify(c, { tenantId: ctx.tenantId, userId: await userIdOfMembership(c, b.therapistMembershipId), kind: 'care_request', channel: 'in_app' });
+        } else if (open?.status !== 'active') {
+          throw Errors.conflict('The patient has no active care relationship with this therapist');
+        }
+        const settings = settingsFor(ctx.role, await loadSettings(c, ctx.tenantId));
         const slot = await assertBookable(c, therapist, settings, new Date(b.start), b.mode);
         const a = await insertAppointment(c, {
           tenantId: ctx.tenantId, patientMembershipId: b.patientMembershipId, therapistMembershipId: b.therapistMembershipId,
-          careRelationshipId: cr.rows[0].id, type: 'follow_up', mode: b.mode, slot, feeRials: Number(therapist.session_fee_rials),
+          careRelationshipId: careId!, type: b.firstSession ? 'initial_consultation' : 'follow_up', mode: b.mode, slot, feeRials: Number(therapist.session_fee_rials),
           paymentStatus: 'not_required', paymentDueAt: null, createdBy: ctx.userId, actorRole: ctx.role,
         });
         await maybeConfirm(c, a, { userId: ctx.userId, role: ctx.role });
@@ -265,7 +286,7 @@ export async function schedulingRoutes(app: FastifyInstance) {
            from clinic_memberships m
            join users u on u.id = m.user_id
            left join patient_profiles pp on pp.membership_id = m.id
-          where m.role = 'patient' and m.status = 'active'
+          where m.role = 'patient' and m.status in ('active','pending_consent')
             and ($2::text is not null and u.phone_e164 = $2
                  or pp.first_name ilike '%' || $1 || '%' or pp.last_name ilike '%' || $1 || '%')
           order by pp.last_name nulls last limit 20`,

@@ -4,6 +4,7 @@ import { PushSettings } from '../components/PushSettings';
 import { NotificationsBell } from '../components/Notifications';
 import { TimeOff } from '../components/TimeOff';
 import { Refunds } from './Refunds';
+import { CashDesk } from './CashDesk';
 import { StaffFrame, type NavItem } from '../components/StaffFrame';
 import { request, roleLabel, toPersianDigits, type Role } from '../lib/api';
 import { useSession } from '../lib/session';
@@ -28,12 +29,13 @@ const TABS: Record<Role, NavItem[]> = {
     { key: 'schedule', label: 'برنامه', icon: 'calendar' }, { key: 'requests', label: 'درخواست‌ها', icon: 'inbox' },
     { key: 'hours', label: 'ساعات کاری', icon: 'clock' }, { key: 'profile', label: 'پروفایل', icon: 'user' },
   ],
-  reception: [{ key: 'schedule', label: 'برنامه کلینیک', icon: 'calendar' }, { key: 'book', label: 'ثبت نوبت', icon: 'calendarPlus' }],
+  reception: [{ key: 'schedule', label: 'برنامه کلینیک', icon: 'calendar' }, { key: 'book', label: 'پذیرش و ثبت نوبت', icon: 'calendarPlus' }, { key: 'cash', label: 'صندوق', icon: 'card' }],
   clinic_manager: [
     { key: 'overview', label: 'داشبورد', icon: 'dashboard' }, { key: 'reports', label: 'گزارش‌ها', icon: 'chart' },
-    { key: 'schedule', label: 'برنامه کلینیک', icon: 'calendar' }, { key: 'book', label: 'ثبت نوبت', icon: 'calendarPlus' },
+    { key: 'schedule', label: 'برنامه کلینیک', icon: 'calendar' }, { key: 'book', label: 'پذیرش و ثبت نوبت', icon: 'calendarPlus' },
+    { key: 'cash', label: 'صندوق', icon: 'card' },
     { key: 'therapists', label: 'درمانگران', icon: 'users' }, { key: 'staff', label: 'کارکنان', icon: 'briefcase' },
-    { key: 'refunds', label: 'بازپرداخت‌ها', icon: 'card' }, { key: 'privacy', label: 'حریم خصوصی', icon: 'shield' }, { key: 'settings', label: 'تنظیمات', icon: 'sliders' },
+    { key: 'refunds', label: 'بازپرداخت‌ها', icon: 'switch' }, { key: 'privacy', label: 'حریم خصوصی', icon: 'shield' }, { key: 'settings', label: 'تنظیمات', icon: 'sliders' },
   ],
   patient: [],
 };
@@ -65,6 +67,7 @@ export function StaffShell() {
           {tab === 'hours' && <><AvailabilityEditor path="/therapist/availability" /><TimeOff /></>}
           {tab === 'profile' && <><TherapistProfileForm /><PushSettings /></>}
           {tab === 'book' && <DeskBooking />}
+          {tab === 'cash' && <CashDesk manager={role === 'clinic_manager'} />}
           {tab === 'therapists' && <TherapistsAdmin />}
           {tab === 'settings' && <><ClinicSettingsForm /><ClinicInfoEditor /><PushSettings /></>}
           {tab === 'refunds' && <Refunds />}
