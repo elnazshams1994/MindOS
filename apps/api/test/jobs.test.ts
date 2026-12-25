@@ -34,7 +34,8 @@ describe('Jalali months', () => {
 
     // Same days, two calendars: the totals agree.
     await newPatient(t);
-    const from = '2025-12-22', to = new Date().toISOString().slice(0, 10);
+    const ymd = (daysAgo: number) => new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10);
+    const from = ymd(300), to = ymd(0); // relative: a report covers at most 366 days
     const sum = (rows: Record<string, number>[], k: string) => rows.reduce((a, r) => a + r[k]!, 0);
     const a = (await api(t, mgr).get(`/clinic/reports/intake?from=${from}&to=${to}`)).json().data.rows;
     const b = (await api(t, mgr).get(`/clinic/reports/intake?from=${from}&to=${to}&calendar=gregorian`)).json().data.rows;
