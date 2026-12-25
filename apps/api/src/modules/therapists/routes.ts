@@ -8,7 +8,7 @@ import { ok, parse } from '../../lib/http.ts';
 import { localYmd } from '../../lib/time.ts';
 import { audit } from '../audit/audit.ts';
 import { loadMerchantId, saveMerchantId } from '../payments/settle.ts';
-import { computeSlots, loadSettings, loadTherapist } from '../scheduling/core.ts';
+import { computeSlots, settingsFor, loadSettings, loadTherapist } from '../scheduling/core.ts';
 
 export const SUPPORT_AREAS = ['anxiety', 'depression', 'relationship', 'family', 'child_adolescent',
   'stress', 'grief', 'self_esteem', 'addiction', 'trauma', 'other'] as const;
@@ -106,7 +106,7 @@ export async function therapistRoutes(app: FastifyInstance) {
       if (ctx.role === 'patient' && !therapist.is_visible) throw Errors.notFound();
       const settings = await loadSettings(c, ctx.tenantId);
       const slots = await computeSlots(c, {
-        therapist, settings, fromYmd: q.from ?? localYmd(new Date(), settings.timezone), days: q.days, mode: q.mode,
+        therapist, settings: settingsFor(ctx.role, settings), fromYmd: q.from ?? localYmd(new Date(), settings.timezone), days: q.days, mode: q.mode,
       });
       return ok(slots, { timezone: settings.timezone, sessionMinutes: therapist.session_minutes });
     });

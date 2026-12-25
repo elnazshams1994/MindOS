@@ -497,3 +497,19 @@ tr.alert-critical td { color: var(--danger); font-weight: 600; }
 .cal .cal-months button { padding: 0; border-radius: 12px; }
 .cal-months button:not(.on) { background: var(--soft); color: var(--ink); }
 .date-time { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Reception and cash desk */
+.form-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
+.form-cols label { display: grid; gap: 6px; align-content: start; }
+.narrow-form { max-width: 380px; }
+.totals { margin: 0 0 16px; max-width: 460px; }
+.totals > div { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.totals dt { color: var(--muted); }
+.totals dd { margin: 0; }
+.totals .sum { border-bottom: 0; }
+.totals .sum dt, .totals .sum dd, .staff tr.sum td { color: var(--ink); font-weight: 700; }
+td.voided { text-decoration: line-through; color: var(--muted); }
+.register-detail { margin-top: 16px; }
+.pay-form .segmented { align-self: flex-start; }
+form.search-row { flex-direction: row; margin-bottom: 12px; }
+form.search-row input { flex: 1 1 220px; max-width: 420px; }

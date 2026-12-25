@@ -32,6 +32,8 @@ export const PERMISSIONS = {
   'appointments.therapist': ['therapist'],
   'appointments.desk': ['reception', 'clinic_manager'],
   'patients.directory': ['reception', 'clinic_manager'],
+  'patients.register': ['reception', 'clinic_manager'],
+  'desk.cash': ['reception', 'clinic_manager'],
   'waitlist.patient': ['patient'],
   'payments.patient': ['patient'],
   'notifications.self': ['patient', 'therapist', 'reception', 'clinic_manager'],

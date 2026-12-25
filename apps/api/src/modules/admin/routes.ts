@@ -50,11 +50,14 @@ const REPORTS = {
   // Payments by month (Rials). SQL groups by clinic-local day; months are built in code (Jalali or Gregorian).
   payments: {
     title: 'گزارش پرداخت‌ها',
-    columns: [['month', 'ماه'], ['paidCount', 'تعداد موفق'], ['paidRials', 'مبلغ موفق (ریال)'], ['failedCount', 'ناموفق'], ['cancelledCount', 'لغوشده'], ['refundedCount', 'بازگشت وجه'], ['refundedRials', 'مبلغ بازگشتی (ریال)']] as const,
+    columns: [['month', 'ماه'], ['paidCount', 'تعداد موفق'], ['paidRials', 'مبلغ موفق (ریال)'], ['onlineRials', 'آنلاین (ریال)'], ['cashRials', 'نقد (ریال)'], ['cardRials', 'کارت‌خوان (ریال)'], ['failedCount', 'ناموفق'], ['cancelledCount', 'لغوشده'], ['refundedCount', 'بازگشت وجه'], ['refundedRials', 'مبلغ بازگشتی (ریال)']] as const,
     monthly: true,
     sql: `select to_char(p.created_at at time zone 'Asia/Tehran', 'YYYY-MM-DD') as day,
                  count(*) filter (where p.status = 'paid')::int as "paidCount",
                  coalesce(sum(p.amount_rials) filter (where p.status = 'paid'), 0)::bigint as "paidRials",
+                 coalesce(sum(p.amount_rials) filter (where p.status = 'paid' and p.register_id is null), 0)::bigint as "onlineRials",
+                 coalesce(sum(p.amount_rials) filter (where p.status = 'paid' and p.provider = 'cash'), 0)::bigint as "cashRials",
+                 coalesce(sum(p.amount_rials) filter (where p.status = 'paid' and p.provider = 'card_terminal'), 0)::bigint as "cardRials",
                  count(*) filter (where p.status = 'failed')::int as "failedCount",
                  count(*) filter (where p.status = 'cancelled')::int as "cancelledCount",
                  count(*) filter (where p.status = 'refunded')::int as "refundedCount",
