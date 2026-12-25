@@ -113,8 +113,10 @@ export async function newPlatformUser(t: TestCtx, role: 'platform_owner' | 'plat
   return s;
 }
 
-/** Registers a new patient at a clinic and completes the required consents. */
-export async function newPatient(t: TestCtx, slug = 'clinic-a'): Promise<Session> {
+export const PROFILE = { firstName: 'سارا', lastName: 'آزمایشی', birthYear: 1990, occupation: 'معلم', education: 'bachelor', maritalStatus: 'single' };
+
+/** Registers a new patient at a clinic, completes the required consents and (unless told otherwise) the profile. */
+export async function newPatient(t: TestCtx, slug = 'clinic-a', o: { profile?: boolean } = {}): Promise<Session> {
   const s = await login(t, newPhone());
   const r = await api(t, s).post(`/clinics/${slug}/patient-registrations`);
   if (r.statusCode !== 201) throw new Error('registration failed ' + r.body);
@@ -122,6 +124,10 @@ export async function newPatient(t: TestCtx, slug = 'clinic-a'): Promise<Session
     const c = await api(t, s).post('/consents', { consentType: type, decision: 'granted', policyVersion: '2026-12-draft-1' },
       { 'idempotency-key': `k-${type}-${Math.random().toString(36).slice(2)}` });
     if (c.statusCode !== 201) throw new Error('consent failed ' + c.body);
+  }
+  if (o.profile !== false) {
+    const pr = await api(t, s).put('/patient/profile', PROFILE);
+    if (pr.statusCode !== 200) throw new Error('profile failed ' + pr.body);
   }
   return s;
 }

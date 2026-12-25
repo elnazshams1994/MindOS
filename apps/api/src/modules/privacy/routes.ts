@@ -1,3 +1,4 @@
+import { PROFILE_COLUMNS } from '../identity/routes.ts';
 import type { FastifyInstance } from 'fastify';
 import { requirePermission, tenantCtx } from '../../lib/authz.ts';
 import { withTx } from '../../lib/db.ts';
@@ -22,7 +23,7 @@ export async function privacyRoutes(app: FastifyInstance) {
       const s = sealer(deps.fieldCrypto, c, ctx.tenantId);
       const one = async (sql: string, p: unknown[] = []) => (await c.query(sql, p)).rows;
       const user = await one(`select phone_e164 as phone, display_name as "displayName", created_at as "createdAt" from users where id = $1`, [ctx.userId]);
-      const profile = await one(`select first_name as "firstName", last_name as "lastName", birth_year as "birthYear" from patient_profiles where membership_id = $1`, [ctx.membershipId]);
+      const profile = await one(`select ${PROFILE_COLUMNS} from patient_profiles where membership_id = $1`, [ctx.membershipId]);
       const consents = await one(`select consent_type as type, decision, policy_version as version, created_at as at from consent_records
                                    where membership_id = $1 order by created_at`, [ctx.membershipId]);
       const appointments = await one(

@@ -6,6 +6,7 @@ import { canEnterVoice } from './PatientCare';
 import { ProgressAnalysis, SessionAi } from './TherapistAi';
 import { measureLabel, ProgressChart, type ProgressPoint } from '../components/ProgressChart';
 import { request } from '../lib/api';
+import { ageOf, educationLabel, genderLabel, maritalLabel, type PatientProfile } from './PatientProfile';
 import { apptStatusLabel, fmtDateTime, fmtDay, fmtTime, modeLabel } from '../lib/format';
 import { AttachButton, AttachmentList } from '../components/Attachments';
 import { goalStatusLabel, homeworkStatusLabel, horizonLabel, Thread, type Homework, type Message } from './PatientClinical';
@@ -97,9 +98,15 @@ export function CaseList({ openCase }: { openCase: (id: string) => void }) {
 }
 
 // =============================================================================================
+/** One line of background from the registration profile; empty for patients who joined before it existed. */
+const background = (p: PatientProfile | null) => p ? [
+  p.birthYear && `${fa(ageOf(p.birthYear))} ساله`, p.gender && genderLabel[p.gender], p.maritalStatus && maritalLabel[p.maritalStatus],
+  p.education && educationLabel[p.education], p.occupation,
+].filter(Boolean).join(' · ') : '';
+
 interface Summary { id: string; status: string; version: number; content: { themes: string; interventions: string; plan: string } | null; patientNote: string | null }
 interface CaseData {
-  id: string; careStatus: string; patient: { firstName: string | null; lastName: string | null } | null;
+  id: string; careStatus: string; patient: PatientProfile | null;
   notes: { id: string; appointmentId: string | null; version: number; updatedAt: string; body: string }[];
   sessions: { id: string; start: string; status: string; mode: string; type: string; summary: Summary | null }[];
   goals: { id: string; horizon: string; status: string; title: string; visibleToPatient: boolean }[];
@@ -131,6 +138,7 @@ export function CaseView({ caseId, back }: { caseId: string; back: () => void })
         <h2>{name(d.patient?.firstName, d.patient?.lastName)}</h2>
         <button className="link" onClick={back}>بازگشت به فهرست</button>
       </div>
+      {background(d.patient) && <p className="muted small">{background(d.patient)}</p>}
       {!writable && <p className="card soft">رابطه‌ی درمانی فعال نیست؛ پرونده فقط‌خواندنی است.</p>}
       <div className="chips scroll">
         {SECTIONS.map((s) => <button key={s.key} className={'chip' + (section === s.key ? ' on' : '')} onClick={() => setSection(s.key)}>{s.label}</button>)}

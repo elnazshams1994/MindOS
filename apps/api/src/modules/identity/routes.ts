@@ -8,11 +8,23 @@ import { audit } from '../audit/audit.ts';
 
 const SelectMembershipBody = z.object({ membershipId: z.string().uuid() });
 const SlugParams = z.object({ slug: z.string().regex(/^[a-z0-9-]{3,40}$/) });
+const Required = (max: number) => z.string().trim().min(1).max(max);
+const Optional = (max: number) => z.string().trim().max(max).nullish().transform((v) => v || null);
+/** Registration profile. The required part is the same at sign-up and on later edits, so it cannot be emptied again. */
 const ProfileBody = z.object({
-  firstName: z.string().trim().min(1).max(80).nullable(),
-  lastName: z.string().trim().min(1).max(80).nullable(),
-  birthYear: z.number().int().min(1900).max(2100).nullable(),
+  firstName: Required(80),
+  lastName: Required(80),
+  birthYear: z.number().int().min(1900).refine((y) => y <= new Date().getFullYear(), 'in the future'),
+  occupation: Required(80),
+  education: z.enum(['below_diploma', 'diploma', 'associate', 'bachelor', 'master', 'doctorate', 'seminary', 'other']),
+  maritalStatus: z.enum(['single', 'married', 'divorced', 'widowed']),
+  gender: z.enum(['female', 'male', 'other']).nullish().transform((v) => v ?? null),
+  city: Optional(80),
+  address: Optional(300),
+  referrer: Optional(120),
 });
+export const PROFILE_COLUMNS = `first_name as "firstName", last_name as "lastName", birth_year as "birthYear", occupation, education,
+  marital_status as "maritalStatus", gender, city, address, referrer`;
 
 export async function identityRoutes(app: FastifyInstance) {
   const deps = app.deps;
@@ -40,7 +52,7 @@ export async function identityRoutes(app: FastifyInstance) {
         user: { id: user.id, phone: user.phone_e164, displayName: user.display_name },
         platformRole,
         activeMembership: a.membership
-          ? { id: a.membership.id, role: a.membership.role, status: a.membership.status }
+          ? { id: a.membership.id, role: a.membership.role, status: a.membership.status, profilePending: a.membership.profilePending }
           : null,
         memberships: m.rows,
       });
@@ -105,8 +117,8 @@ export async function identityRoutes(app: FastifyInstance) {
 
     const result = await withTx(deps.pool, { tenantId: tenant.id, userId: a.userId }, async (c) => {
       const ins = await c.query<{ id: string }>(
-        `insert into clinic_memberships (tenant_id, user_id, role, status, joined_via, created_by)
-         values ($1, $2, 'patient', 'pending_consent', 'self_registration', $2)
+        `insert into clinic_memberships (tenant_id, user_id, role, status, joined_via, created_by, profile_pending)
+         values ($1, $2, 'patient', 'pending_consent', 'self_registration', $2, true)
          on conflict (tenant_id, user_id, role) do nothing returning id`,
         [tenant.id, a.userId],
       );
@@ -139,7 +151,7 @@ export async function identityRoutes(app: FastifyInstance) {
     const ctx = tenantCtx(req);
     const r = await withTx(deps.pool, ctx, (c) =>
       c.query(
-        `select first_name as "firstName", last_name as "lastName", birth_year as "birthYear"
+        `select ${PROFILE_COLUMNS}
            from patient_profiles where membership_id = $1 and deleted_at is null`,
         [ctx.membershipId],
       ),
@@ -153,12 +165,16 @@ export async function identityRoutes(app: FastifyInstance) {
     const body = parse(ProfileBody, req.body);
     const r = await withTx(deps.pool, ctx, async (c) => {
       const u = await c.query(
-        `update patient_profiles set first_name = $2, last_name = $3, birth_year = $4, updated_by = $5
+        `update patient_profiles set first_name = $2, last_name = $3, birth_year = $4, occupation = $5, education = $6,
+                marital_status = $7, gender = $8, city = $9, address = $10, referrer = $11, updated_by = $12
           where membership_id = $1 and deleted_at is null
-          returning first_name as "firstName", last_name as "lastName", birth_year as "birthYear"`,
-        [ctx.membershipId, body.firstName, body.lastName, body.birthYear, ctx.userId],
+          returning ${PROFILE_COLUMNS}`,
+        [ctx.membershipId, body.firstName, body.lastName, body.birthYear, body.occupation, body.education,
+          body.maritalStatus, body.gender, body.city, body.address, body.referrer, ctx.userId],
       );
       if (u.rowCount === 1) {
+        await c.query(`update clinic_memberships set profile_pending = false, updated_by = $2 where id = $1 and profile_pending`,
+          [ctx.membershipId, ctx.userId]);
         await audit(c, {
           tenantId: ctx.tenantId, actorUserId: ctx.userId, actorRole: ctx.role, action: 'patient.profile.update',
           resourceType: 'patient_profile', result: 'success', correlationId: req.id, ip: req.ip,

@@ -5,6 +5,7 @@ import { InviteAccept } from './pages/Invite';
 import { InstallGuide } from './pages/InstallGuide';
 import { Login } from './pages/Login';
 import { PatientShell } from './pages/Patient';
+import { ProfileGate } from './pages/PatientProfile';
 import { StaffShell } from './pages/Staff';
 import { PlatformShell } from './pages/Platform';
 import { Welcome } from './pages/Welcome';
@@ -37,5 +38,6 @@ export function App() {
   if (!me.activeMembership && me.platformRole && me.memberships.length === 0) return <PlatformShell />;
   if (!me.activeMembership || choosing) return <ClinicSelect />;
   if (me.activeMembership.status === 'pending_consent') return <ConsentGate />;
+  if (me.activeMembership.profilePending) return <ProfileGate />;
   return me.activeMembership.role === 'patient' ? <PatientShell /> : <StaffShell />;
 }

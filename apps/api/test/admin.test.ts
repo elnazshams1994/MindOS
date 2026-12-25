@@ -255,11 +255,11 @@ describe('data-subject rights', () => {
     expect((await api(t, mgr).post(`/clinic/data-requests/${reqId}/approve`)).statusCode).toBe(404);
 
     const after = (await t.admin.query(
-      `select m.status, pp.first_name, (select status from appointments where id = $1) as appt
+      `select m.status, pp.first_name, pp.occupation, pp.marital_status, pp.address, (select status from appointments where id = $1) as appt
          from clinic_memberships m left join patient_profiles pp on pp.membership_id = m.id
         where m.id = (select patient_membership_id from appointments where id = $1)`, [care.appointmentId])).rows[0];
     expect(after.status).toBe('revoked');
-    expect(after.first_name).toBeNull();
+    expect(after).toMatchObject({ first_name: null, occupation: null, marital_status: null, address: null });
     expect(after.appt).toBe('cancelled');
     expect((await api(t, p).get('/my-care')).statusCode).toBe(401);  // sessions of the closed account are revoked
   });

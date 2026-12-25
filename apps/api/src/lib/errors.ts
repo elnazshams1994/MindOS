@@ -21,4 +21,5 @@ export const Errors = {
   tooMany: () => new AppError(429, 'RATE_LIMITED', 'Too many requests, please try again later'),
   noActiveClinic: () => new AppError(403, 'NO_ACTIVE_CLINIC', 'Select a clinic first'),
   consentRequired: () => new AppError(403, 'CONSENT_REQUIRED', 'Required consents have not been given'),
+  profileRequired: () => new AppError(403, 'PROFILE_REQUIRED', 'Complete the registration profile first'),
 };

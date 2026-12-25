@@ -329,3 +329,10 @@ button.primary { box-shadow: 0 1px 0 rgb(59 80 109 / .18); }
 .week-item { background: var(--accent-50); }
 .week-item.pending_confirmation { background: var(--sky-50); border-color: var(--care); }
 .auth-form a { color: var(--primary-strong); display: inline-flex; align-items: center; min-height: 44px; }
+
+/* Registration profile: two columns where they fit, one on a phone. */
+.profile-form fieldset { border: 0; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px 14px; min-width: 0; }
+.profile-form legend { font-weight: 700; padding: 0; margin: 8px 0 0; }
+.profile-form label { margin: 0 0 4px; }
+.profile-form input, .profile-form select { width: 100%; box-sizing: border-box; }
+.profile-form .wide { grid-column: 1 / -1; }

@@ -84,14 +84,14 @@ export async function resolveToken(deps: Deps, token: string): Promise<AuthConte
 
     let membership: ActiveMembership | null = null;
     if (row.active_membership_id) {
-      const m = await c.query<{ id: string; tenant_id: string; role: ActiveMembership['role']; status: ActiveMembership['status']; tenant_status: ActiveMembership['tenantStatus'] }>(
-        `select m.id, m.tenant_id, m.role, m.status, t.status as tenant_status
+      const m = await c.query<{ id: string; tenant_id: string; role: ActiveMembership['role']; status: ActiveMembership['status']; tenant_status: ActiveMembership['tenantStatus']; profile_pending: boolean }>(
+        `select m.id, m.tenant_id, m.role, m.status, m.profile_pending, t.status as tenant_status
            from clinic_memberships m join tenants t on t.id = m.tenant_id
           where m.id = $1 and m.user_id = $2`,
         [row.active_membership_id, claims.sub],
       );
       const mr = m.rows[0];
-      if (mr) membership = { id: mr.id, tenantId: mr.tenant_id, role: mr.role, status: mr.status, tenantStatus: mr.tenant_status };
+      if (mr) membership = { id: mr.id, tenantId: mr.tenant_id, role: mr.role, status: mr.status, tenantStatus: mr.tenant_status, profilePending: mr.profile_pending };
     }
     return { userId: claims.sub, sessionId: claims.sid, membership };
   });

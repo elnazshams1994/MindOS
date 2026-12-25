@@ -191,7 +191,8 @@ export async function clinicalRoutes(app: FastifyInstance) {
     const { caseId } = parse(CaseParams, req.params);
     const cs = await loadCase(c, req, ctx, caseId);
     const patient = await c.query(
-      `select first_name as "firstName", last_name as "lastName", birth_year as "birthYear" from patient_profiles where membership_id = $1`,
+      `select first_name as "firstName", last_name as "lastName", birth_year as "birthYear",
+              occupation, education, marital_status as "maritalStatus", gender from patient_profiles where membership_id = $1`,
       [cs.patient_membership_id]);
     const notes = await c.query<{ id: string; appointment_id: string | null; current_version: number; created_at: Date; updated_at: Date; body_enc: Buffer }>(
       `select n.id, n.appointment_id, n.current_version, n.created_at, n.updated_at, v.body_enc

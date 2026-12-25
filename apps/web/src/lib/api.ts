@@ -117,6 +117,7 @@ function messageFor(code: string | undefined, status: number): string {
     case 'UNPROCESSABLE': return 'اطلاعات واردشده معتبر نیست.';
     case 'FORBIDDEN': return 'به این بخش دسترسی ندارید.';
     case 'CONSENT_REQUIRED': return 'رضایت لازم ثبت نشده است.';
+    case 'PROFILE_REQUIRED': return 'ابتدا اطلاعات ثبت‌نام را کامل کنید.';
     case 'NO_ACTIVE_GRANT': return 'مجوز دسترسی پشتیبانی تأییدشده و معتبری برای این بخش وجود ندارد.';
     case 'FEATURE_DISABLED': return 'این قابلیت برای کلینیک فعال نیست.';
     case 'ENGINE_UNAVAILABLE': return 'سرور پردازش داخلی در دسترس نیست. کار شما بدون آن ادامه پیدا می‌کند.';
@@ -136,7 +137,7 @@ function messageFor(code: string | undefined, status: number): string {
 
 export interface Me {
   user: { id: string; phone: string; displayName: string | null };
-  activeMembership: { id: string; role: Role; status: 'active' | 'pending_consent' } | null;
+  activeMembership: { id: string; role: Role; status: 'active' | 'pending_consent'; profilePending: boolean } | null;
   memberships: { id: string; role: Role; status: string; clinicSlug: string; clinicName: string }[];
   platformRole: 'platform_owner' | 'platform_support' | null;
 }

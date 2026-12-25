@@ -52,6 +52,8 @@ export type Permission = keyof typeof PERMISSIONS;
 
 /** Allowed while a patient has not yet given the required consents (onboarding). */
 const ALLOWED_WHILE_PENDING_CONSENT = new Set<Permission>(['consent.self.read', 'consent.self.write']);
+/** Allowed after the consents but before the registration profile is complete (own profile, own data, clinic contact). */
+const ALLOWED_WHILE_PROFILE_PENDING = new Set<Permission>(['consent.self.read', 'consent.self.write', 'patient.profile.self', 'clinic.info.read']);
 
 export function requireAuth(): preHandlerAsyncHookHandler {
   return async function (req: FastifyRequest) {
@@ -89,6 +91,8 @@ function evaluate(auth: AuthContext, permission: Permission) {
     if (!ALLOWED_WHILE_PENDING_CONSENT.has(permission)) return Errors.consentRequired();
   } else if (m.status !== 'active') {
     return Errors.forbidden();
+  } else if (m.profilePending && !ALLOWED_WHILE_PROFILE_PENDING.has(permission)) {
+    return Errors.profileRequired();
   }
   const allowed: readonly Role[] = PERMISSIONS[permission];
   if (!allowed.includes(m.role)) return Errors.forbidden();

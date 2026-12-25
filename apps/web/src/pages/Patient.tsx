@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { PushSettings } from '../components/PushSettings';
 import { Icon, type IconName } from '../components/Icon';
 import { download, request } from '../lib/api';
@@ -10,6 +10,7 @@ import {
   ClinicContact, PatientAppointments, PatientHome, TherapistDirectory, TherapyRequestWizard, usePatientOverview, type PatientStage,
 } from './PatientCare';
 import { PatientMemory, PatientMessages } from './PatientClinical';
+import { ProfileForm } from './PatientProfile';
 import { Gad7FormPage, IntakeFormPage } from './PreSessionForms';
 import { VoiceRoom } from './VoiceRoom';
 
@@ -78,26 +79,12 @@ function NotFound() {
 
 function Profile() {
   const { me, logout, setChoosing } = useSession();
-  const [form, setForm] = useState({ firstName: '', lastName: '' });
-  const [saved, setSaved] = useState(false);
   const [consents, setConsents] = useState<ConsentState[]>([]);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    request<{ firstName: string | null; lastName: string | null }>('GET', '/patient/profile')
-      .then((p) => setForm({ firstName: p.firstName ?? '', lastName: p.lastName ?? '' })).catch(() => {});
     request<ConsentState[]>('GET', '/consents/me').then(setConsents).catch(() => {});
   }, []);
-
-  async function save(e: FormEvent) {
-    e.preventDefault(); setError(''); setSaved(false);
-    try {
-      await request('PUT', '/patient/profile', {
-        firstName: form.firstName.trim() || null, lastName: form.lastName.trim() || null, birthYear: null,
-      });
-      setSaved(true);
-    } catch (err) { setError((err as Error).message); }
-  }
 
   async function toggle(c: ConsentState) {
     setError('');
@@ -110,14 +97,7 @@ function Profile() {
   return (
     <section>
       <h2>پروفایل</h2>
-      <form className="card" onSubmit={save}>
-        <label htmlFor="fn">نام</label>
-        <input id="fn" value={form.firstName} onChange={(e) => setForm({ ...form, firstName: e.target.value })} maxLength={80} />
-        <label htmlFor="ln">نام خانوادگی</label>
-        <input id="ln" value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} maxLength={80} />
-        <button className="primary">ذخیره</button>
-        {saved && <p className="ok">ذخیره شد.</p>}
-      </form>
+      <div className="card"><ProfileForm submitLabel="ذخیره" /></div>
 
       <h3>رضایت‌ها</h3>
       <p className="muted small">هر مورد جداگانه است و هر زمان می‌توانید آن را تغییر دهید.</p>

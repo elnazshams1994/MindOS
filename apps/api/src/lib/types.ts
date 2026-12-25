@@ -17,6 +17,8 @@ export interface ActiveMembership {
   role: Role;
   status: 'pending_consent' | 'active' | 'suspended' | 'revoked';
   tenantStatus: 'trial' | 'active' | 'suspended' | 'archived';
+  /** A newly registered patient who has not completed the required profile yet. */
+  profilePending: boolean;
 }
 
 export interface AuthContext {
