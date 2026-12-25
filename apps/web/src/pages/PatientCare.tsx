@@ -348,7 +348,7 @@ function HomeworkPreview({ h }: { h: Homework }) {
         {daysLeft !== null && daysLeft >= 0 && <span className="p-chip wait">{daysLeft === 0 ? 'مهلت: امروز' : `${fa(daysLeft)} روز مانده`}</span>}
       </div>
       {h.instructions && <p className="small muted p-clamp">{h.instructions}</p>}
-      {h.attachments?.some((a) => isVoice(a) && !a.purged) && <p className="small muted with-icon"><Icon name="mic" size={16} />توضیح صوتی هم دارد</p>}
+      {h.attachments?.some((a) => isVoice(a) && !a.purged) && <p className="small muted"><span className="with-icon"><Icon name="mic" size={16} />توضیح صوتی هم دارد</span></p>}
       {h.kind === 'checklist' && total > 0 && (
         <ul className="ticks" aria-label={`${fa(done)} از ${fa(total)} مورد انجام شده`}>
           {h.checklist.map((item, i) => (

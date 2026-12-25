@@ -41,6 +41,9 @@ Chosen by the owner: the palette of Here We Go Therapy (bungalowwebdesign.com, "
 
 **Owner's rule: the big card stays quiet, bright colour goes into small things.** Never put the loudest colour on the hero, and do not wash the small accents out. No large dark surfaces; flat colours, no gradients.
 
+### Landing page
+`landing.html` / `src/landing.css` use the same colours: pale navy hero and bands, navy buttons and path, lilac only for chips, the current step and the AI-draft outline. It shows the product's own screens; no illustrations or symbols there (the owner found drawings on that page childish).
+
 ### Symbols
 `components/Symbol.tsx` holds line symbols from psychology: a mind in profile, a tangle becoming one line, two speech bubbles (a tangle answered by a clear line), a seedling growing from a head, a workbook marked Ψ, a brain. Navy outline, lilac idea inside (`#B877BD`), a thin 2px line at every size, at most one per card, always decorative (`aria-hidden`). Not scenery, not furniture, not characters, not filled cartoons: the owner found those childish.
 
@@ -73,7 +76,7 @@ Persian digits everywhere (`toLocaleString('fa-IR')`). Line length ≤ 70 charac
 Line icons, Lucide set, 24×24 viewBox, stroke 1.75, `currentColor`. **No emoji or Unicode glyphs as icons**. Direction-aware icons (chevrons, arrows) mirror in RTL.
 
 ## 7. Components
-- **Path line** (`components/PathLine.tsx`) — the signature. One line with the patient's real steps on it: sessions held, or what is left before the first one. Solid green up to now, dashed after. Only real data; never a score or a percentage of "progress". Used in the hero, the sign-in panel and (vertical) the therapy timeline.
+- **Path line** (`components/PathLine.tsx`) — the signature. One line with the patient's real steps on it: sessions held, or what is left before the first one. Solid navy up to now, dashed after. Only real data; never a score or a percentage of "progress". Used in the hero, the sign-in panel and (vertical) the therapy timeline.
 - **Hero** — pale navy; session day set large, one meta line, path line, at most two buttons.
 - **No illustrations** of scenery (sun, clouds, hills): tried and rejected by the owner as childish. Cheer comes from colour only.
 - **Therapist's note** — the latest approved takeaway as a quotation on palest navy.
@@ -84,7 +87,7 @@ Line icons, Lucide set, 24×24 viewBox, stroke 1.75, `currentColor`. **No emoji 
 - **Navigation** — 5 items, icon + label, `aria-current="page"`. Mobile: bottom bar, 64px + safe area, navy pill behind the active icon. Desktop: white side rail with emergency numbers at the foot.
 - **Status chips** — text + icon, never colour only: «انجام شد» ✓, «در انتظار», «مهلت: ۳ روز».
 - **Date picker** — `components/DatePicker.tsx`, the only way to choose a day: Jalali month grid, Saturday first, opened from a field (`DatePicker`) or shown inline for booking (`MonthCalendar`). Never a native `type="date"` input, a list of days or day chips. Values stay `YYYY-MM-DD` Gregorian.
-- **Timeline** — vertical line on the start side (right in RTL), dots in green.
+- **Timeline** — vertical line on the start side (right in RTL), dots in navy.
 
 ## 8. Motion
 150–250ms ease-out on colour/opacity/transform only. No auto-playing or looping animation except connection/loading states. Everything off under `prefers-reduced-motion`.
@@ -114,10 +117,11 @@ Same tokens, type and icons as the patient panel (tokens now live on `:root`, so
 
 - **Frame** — `components/StaffFrame.tsx` for therapist, reception, clinic manager and platform panels. ≥ 1000px: 252px white sidebar (logo, clinic · role, icon + label items, role switch and logout at the bottom). Below: sticky top bar with logo, role switch and logout, and a sideways-scrolling row of section pills; the current section is scrolled into view.
 - **Page title** — every section opens with an H1 (22px / 700) naming it, so people always know where they are.
-- **Nav icons** — داشبورد `dashboard` · مراجعان `folder` · برنامه `calendar` · درخواست‌ها `inbox` · ساعات کاری `clock` · پروفایل `user` · ثبت نوبت `calendarPlus` · گزارش‌ها `chart` · درمانگران `users` · کارکنان `briefcase` · حریم خصوصی `shield` · تنظیمات `sliders`. Platform: کلینیک‌ها `building` · هشدارها `bell` · وضعیت فنی `activity` · دسترسی پشتیبانی `key`.
+- **Nav icons** — داشبورد `dashboard` · مراجعان `folder` · برنامه `calendar` · درخواست‌ها `inbox` · ساعات کاری `clock` · پروفایل `user` · ثبت نوبت `calendarPlus` · گزارش‌ها `chart` · درمانگران `users` · کارکنان `briefcase` · حریم خصوصی `shield` · تنظیمات `sliders`. Platform: داشبورد `dashboard` · کلینیک‌ها `building` · هشدارها `bell` · وضعیت فنی `activity` · دسترسی پشتیبانی `key`.
 - **Grid** — cards in an auto-fit grid (min 320px), 16px gap, cards with a hairline.
 - **Tables** — 13px muted header, quiet row lines, row hover; a table never squeezes: its card scrolls sideways (min table width 560px).
 - **Widgets** — big number in `--primary-strong` (32px / 700), label beside it, detail lines in 14px.
+- **Platform dashboards** — `pages/PlatformDashboard.tsx`, first page of the platform panel. Both roles: «نیاز به رسیدگی» first, then service status (icon + text). Owner: clinics, sessions, patients, eight weekly columns (oldest at the right), clinics to follow up, team. Support: own open requests and clinics with technical trouble, each with a shortcut to request access. No clinical data and no money.
 - **Alerts** — operational alerts on `--sand-50` / `--sand-ink`; crisis only in `--danger` with the alert icon and text, never colour alone.
 - **AI drafts** — dashed `--sand` border on `--sand-50` with the label «پیش‌نویس هوش مصنوعی». Not lilac: that colour marks the therapist's own words.
 - **Voice room** — hero-style gradient stage, mic / mic-off icons on the mute button, end call in `--danger`, privacy line in the lobby.

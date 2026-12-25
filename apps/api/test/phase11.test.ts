@@ -227,7 +227,7 @@ describe('platform second factor', () => {
   it('nothing opens before enrolment and a code; each new sign-in asks again', async () => {
     const { phone, s } = await bare();
     expect((await api(t, s).get('/platform/me')).json().data.mfa).toBe('enroll');
-    for (const u of ['/platform/tenants', '/platform/health', '/platform/alerts', '/platform/support', '/platform/staff']) {
+    for (const u of ['/platform/dashboard', '/platform/tenants', '/platform/health', '/platform/alerts', '/platform/support', '/platform/staff']) {
       const r = await api(t, s).get(u);
       expect([u, r.statusCode, r.json().error.code]).toEqual([u, 403, 'MFA_REQUIRED']);
     }

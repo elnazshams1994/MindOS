@@ -336,3 +336,28 @@ button.primary { box-shadow: 0 1px 0 rgb(59 80 109 / .18); }
 .profile-form label { margin: 0 0 4px; }
 .profile-form input, .profile-form select { width: 100%; box-sizing: border-box; }
 .profile-form .wide { grid-column: 1 / -1; }
+
+/* ---- Platform dashboards (owner, support) ---------------------------------- */
+.dash-bar { margin: -8px 0; }
+.dash-bar .error { margin: 0; }
+.todo-none { margin: 0; color: var(--ok); }
+.staff .alerts li.todo { display: flex; align-items: center; gap: 10px; }
+.todo > .icon { flex: none; }
+.todo > span { flex: 1; }
+.services { list-style: none; margin: 0; padding: 0; }
+.services li { display: grid; grid-template-columns: 18px auto 1fr; gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); font-size: .92rem; }
+.services li:first-child { border-top: 0; }
+.services b { font-weight: 600; }
+.services li > span { text-align: end; color: var(--muted); }
+.services .good > .icon { color: var(--ok); }
+.services .off > .icon { color: var(--muted); }
+.services .bad > .icon, .services .bad > span { color: var(--danger); }
+.weeks { list-style: none; margin: 8px 0 12px; padding: 0; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; text-align: center; }
+.weeks li { display: grid; gap: 4px; justify-items: center; }
+.weeks b { font-size: .9rem; font-weight: 600; }
+.weeks-plot { height: 130px; width: 100%; display: flex; align-items: flex-end; justify-content: center; border-bottom: 1px solid var(--sage-100); }
+.weeks-plot i { display: block; width: min(100%, 44px); background: var(--primary); border-radius: 4px 4px 0 0; }
+.weeks-label { font-size: .78rem; line-height: 1.5; color: var(--muted); }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 16px; }
+.ticket { display: inline-block; white-space: nowrap; }
+@media (max-width: 640px) { .weeks { gap: 4px; } .weeks-label > span { display: block; } }

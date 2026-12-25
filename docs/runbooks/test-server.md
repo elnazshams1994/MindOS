@@ -38,6 +38,11 @@ In `/opt/mindos/test.env` set `PUBLIC_IP=SERVER_IP`, `WEB_ORIGIN=https://SERVER_
 `dc up -d --build`. Voice calls then work only from that address: for voice through the tunnel, remove `WEB_ORIGIN` again.
 The certificate, and so the address, is listed in public certificate logs. It lasts about six days and Caddy renews it; ports 80 and 443 must stay reachable from abroad.
 
+## Addresses
+`/` is the public landing page and the app starts at `/app` (also `/login`, `/appointments`, ...). A bare IP address cannot
+have subdomains; nginx already serves the app at the root of any `app.` host name. Once the domain is active: point
+`mind-os.ir` and `app.mind-os.ir` at the server, add both to `deploy/test/Caddyfile`, and set `WEB_ORIGIN` to the `app.` address.
+
 ## Opening it through the tunnel
 ```
 ssh -i ~/.ssh/mindos_ed25519 -N -L 8080:127.0.0.1:8080 root@SERVER

@@ -3,7 +3,7 @@
 self.addEventListener('push', (event) => {
   let d = {};
   try { d = event.data ? event.data.json() : {}; } catch (e) { d = {}; }
-  const url = typeof d.url === 'string' && d.url.startsWith('/') && !d.url.startsWith('//') ? d.url : '/';
+  const url = typeof d.url === 'string' && d.url.startsWith('/') && !d.url.startsWith('//') && d.url !== '/' ? d.url : '/app';
   event.waitUntil(self.registration.showNotification(typeof d.title === 'string' ? d.title : 'MindOS', {
     body: typeof d.body === 'string' ? d.body.slice(0, 200) : 'یک به‌روزرسانی در برنامه دارید.',
     tag: typeof d.tag === 'string' ? d.tag.slice(0, 40) : 'mindos',
@@ -13,7 +13,7 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = (event.notification.data && event.notification.data.url) || '/';
+  const url = (event.notification.data && event.notification.data.url) || '/app';
   event.waitUntil((async () => {
     const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const c of all) {

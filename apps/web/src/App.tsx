@@ -10,7 +10,7 @@ import { StaffShell } from './pages/Staff';
 import { PlatformShell } from './pages/Platform';
 import { Welcome } from './pages/Welcome';
 import { isStandalone } from './lib/install';
-import { usePath } from './lib/router';
+import { HOME, usePath } from './lib/router';
 import { useSession } from './lib/session';
 
 // The invitation token arrives in the URL fragment (never sent to the server in requests or logs).
@@ -32,7 +32,7 @@ export function App() {
   // The installed app and deep links go straight to the sign-in form.
   if (!me && !invite && path === '/' && !isStandalone()) return <Welcome />;
   if (!me) return <Login note={invite ? 'برای پذیرش دعوت‌نامه، با همان شماره‌ای که دعوت شده‌اید وارد شوید.' : undefined} />;
-  if (location.pathname === '/login') history.replaceState(null, '', '/');
+  if (location.pathname === '/login') history.replaceState(null, '', HOME);
   if (invite) return <InviteAccept token={invite} done={() => setInvite(null)} />;
   // Platform staff hold no clinic membership: they get the platform panel, never a clinic view.
   if (!me.activeMembership && me.platformRole && me.memberships.length === 0) return <PlatformShell />;
